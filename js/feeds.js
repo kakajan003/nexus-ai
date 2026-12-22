@@ -125,6 +125,7 @@ export class Feeds {
   constructor(env = browserEnv) {
     this.env = env;
     this.offsets = [];
+    this.steadyOffset = null;
     this.series = perCoin(() => new CandleSeries());
     this.forming = perCoin(() => null);
     this.lastPrice = perCoin(() => null);
@@ -225,6 +226,12 @@ export class Feeds {
     return socket.stale(coin) ? "lost" : "fresh";
   }
 
+  /** When the candle channel last said something about this coin, in exchange time. */
+  heardAt(coin) {
+    const at = this.sockets.okxCandle.coinAt[coin];
+    return at === undefined ? null : at + this.now() - this.env.now();
+  }
+
   /** "mexc", "okx" when it stands in for MEXC, or null when no index is alive. */
   indexSource(coin) {
     if (!this.sockets.mexcIndex.stale(coin)) return "mexc";
@@ -249,10 +256,16 @@ export class Feeds {
     return (okxPublic.stale(coin) ? null : this.lastPrice[coin]) ?? this.forming[coin]?.c ?? this.series[coin].last?.c ?? null;
   }
 
-  watch() { for (const socket of Object.values(this.sockets)) socket.watch(); }
+  /** Runs several times a second while the page is awake. */
+  watch() {
+    if (this.offsets.length) this.steadyOffset = Math.max(...this.offsets);
+    for (const socket of Object.values(this.sockets)) socket.watch();
+  }
 
   /** After a return from the background nothing that was open can be trusted. */
   restart() {
+    // Messages that piled up while the page slept carry old times and would turn the clock back.
+    this.offsets = this.steadyOffset === null ? [] : [this.steadyOffset];
     for (const coin of COINS) this.repairing[coin] = true;
     for (const socket of Object.values(this.sockets)) socket.reset();
     for (const coin of COINS) this.fill(coin);

@@ -12,7 +12,8 @@ Site: https://kakajan003.github.io/nexus-ai/
 - **Hazırlan (sarı yazı):** Mum böyle kapanırsa sinyal gelecek. Daha girme.
 - **LONG veya SHORT (parlak):** Sinyal kilitlendi, giriş için 60 saniyen var.
 - **LONG veya SHORT (soluk):** Giriş süresi doldu, yeni işlem açma.
-- **Bağlantı koptu:** Veri eski, yön gösterilmez.
+- **"Tahmin doğru çıktı" ya da "yanlış çıktı":** Biten tahminin sonucu. Yön 5 dakika daha parlak durur ama bu yeni sinyal değildir.
+- **Bağlantı koptu:** Veri eski, yeni yön gösterilmez. Açık sinyal varsa soluk durur.
 
 Sayfa açıkken çalışır. Telefon kilitliyken ya da başka uygulamadayken sinyal yakalamaz.
 

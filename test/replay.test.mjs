@@ -155,6 +155,63 @@ test("waking up offline says so, waking up online loads; a stuck socket asks for
   assert.equal((await wake((w) => { w.frozen = true; }))[2], 1);
 });
 
+test("messages that piled up during sleep do not turn the clock back", async () => {
+  const world = new VirtualWorld(close - 60000);
+  const core = await start(world);
+  await world.runTo(close + 20000);
+  world.sleep(300000);
+  assert.ok(core.feeds.now() < world.time - 200000);
+  // Measured between the return and the first fresh message, when a late signal could be taken for a new one.
+  const errors = [], states = [];
+  for (const ms of [10, 300, 900]) {
+    world.env.setTimeout(() => { errors.push(Math.abs(core.feeds.now() - world.time)); states.push(core.view(coin).state); }, ms);
+  }
+  await world.runTo(world.time + 1000);
+  assert.ok(errors.length === 3 && Math.max(...errors) < 100, String(errors));
+  assert.ok(!states.includes("SIGNAL"), String(states));
+});
+
+test("a storage failure shows a notice and disappears when storage works again", async () => {
+  const world = new VirtualWorld(close - 60000), store = new MemoryStore();
+  store.persistent = true;
+  const add = store.add.bind(store);
+  store.add = async () => { throw new Error("Connection to Indexed Database server lost"); };
+  const core = await start(world, store);
+  await world.runTo(close + 1000);
+  assert.deepEqual([core.storageFailed, core.view(coin).state], [true, "SIGNAL"]);
+  store.add = add;
+  core.change({ payout: 80 });
+  await world.runTo(close + 3000);
+  assert.equal(core.storageFailed, false);
+  // Nothing may be lost silently: the signal reaches the storage at its next change.
+  assert.deepEqual([...store.signals.values()].map((r) => [r.id, r.p0 > 0]), [[signal.id, true]]);
+});
+
+test("closes missed one after another on a dead connection give no signal", async () => {
+  const world = new VirtualWorld(close - 60000);
+  const core = await start(world);
+  await world.runTo(close - 30000);
+  world.kill("okxCandle");
+  world.restDown = true;
+  await world.runTo(close + 12 * 60000);
+  world.revive("okxCandle");
+  world.restDown = false;
+  await world.runTo(close + 13 * 60000);
+  assert.ok(["WAIT", "ARMED"].includes(core.view(coin).state));
+  assert.equal(core.records.has(signal.id), false);
+});
+
+test("a candle that was never heard is not passed off as known", async () => {
+  const world = new VirtualWorld(close - 60000);
+  world.dead.add("okxCandle");
+  const core = await start(world);
+  await world.runTo(close - 55000);
+  assert.deepEqual([core.view(coin).provisional.known, core.view(coin).heardAt], [false, null]);
+  world.revive("okxCandle");
+  await world.runTo(close - 20000);
+  assert.deepEqual([core.view(coin).provisional.known, core.view(coin).heardAt], [true, close - 20000]);
+});
+
 test("a wrong phone clock changes nothing", async () => {
   const world = new VirtualWorld(close - 60000);
   world.phoneError = -95000;

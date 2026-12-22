@@ -13,7 +13,8 @@ const RESULTS = {
   unresolved: "Sonuç alınamadı, o anda sayfa kapalıydı ya da veri yoktu.",
 };
 
-const sentence = (text, tone = "") => ({ text, tone });
+/** `lead` is the coloured beginning of the text. */
+const sentence = (text, tone = "", lead = text) => ({ text, tone, lead });
 
 function provisionalResult({ evaluation, candle, levels }) {
   if (evaluation.valid) return `${evaluation.side}, 5/5 şart`;
@@ -28,6 +29,9 @@ function levelText(view, push) {
   return `5 dakikalık mum ${money(coin, upper ? levels.up : levels.down)} ${upper ? "üstünde" : "altında"} kapanırsa ve şartlar tutarsa `
     + `${upper ? "SHORT" : "LONG"}. ${horizon} dakika içinde kırılma ihtimali ${odds(a.close)}, geçerli sinyal ihtimali ${odds(a.valid)}.`;
 }
+
+/** The entry price from the same index that gave the exit. */
+const entryOf = (record, horizon) => (record.h[horizon].resolvedBy === "okx-live" ? record.entry.okx : record.p0);
 
 /** The sentence under the big word. */
 export function why(view) {
@@ -48,12 +52,11 @@ export function why(view) {
     return sentence(`Kırılım var ama ${pct(record.payout)} kazanç oranında başabaş ${pct(record.breakEven, 1)}. Olasılık bunu geçmiyor.`);
   }
   if (state === "RESULT") {
-    const { result, exit } = record.h[horizon];
-    if (!result) return sentence("Süre doldu, sonuç bekleniyor.");
-    const okx = record.h[horizon].resolvedBy === "okx-live";
-    const from = okx ? record.entry.okx : record.p0;
-    const prices = exit === null ? "" : ` ${okx ? "OKX endeksi" : "Endeks"} ${money(coin, from)} iken ${money(coin, exit)} oldu.`;
-    return sentence(RESULTS[result] + prices, { won: "up", lost: "dn" }[result]);
+    const { result, exit, resolvedBy } = record.h[horizon], broken = view.stale ? ` ${STALE}` : "";
+    if (!result) return sentence(`Süre doldu, sonuç bekleniyor.${broken}`);
+    const index = resolvedBy === "okx-live" ? "OKX endeksi" : "Endeks";
+    const prices = exit === null ? "" : ` ${index} ${money(coin, entryOf(record, horizon))} iken ${money(coin, exit)} oldu.`;
+    return sentence(RESULTS[result] + prices + broken, { won: "up", lost: "dn" }[result], RESULTS[result]);
   }
   if (view.stale) return sentence(STALE, "amb");
   if (state === "LATE") return sentence("Giriş süresi doldu, yeni işlem açma.", "amb");
@@ -62,9 +65,13 @@ export function why(view) {
 
 /** The countdown block: { label, value, fill, tone } or null. */
 export function countdown(view) {
-  const { state, record, horizon, now } = view;
+  const { state, record, horizon, now, coin } = view;
   if (state === "WAIT" || state === "ARMED") return { label: "Mum kapanışına", value: minutes(CANDLE_MS - now % CANDLE_MS) };
   if (!record || view.gated || view.stale) return null;
+  if (state === "RESULT") {
+    const { exit } = record.h[horizon];
+    return exit === null ? null : { label: "Fark", value: money(coin, exit - entryOf(record, horizon)) };
+  }
   if (state === "SIGNAL") {
     const left = record.closeTime + LIVE.entryMs - now, last = left <= 30000;
     return { label: last ? "Son saniyeler" : "Giriş için kalan", value: `${Math.ceil(left / 1000)} sn`, fill: left / LIVE.entryMs, tone: last ? "amb" : "vio" };
@@ -81,9 +88,10 @@ export function footline(view) {
   const { state, record, horizon, coin } = view;
   if (view.gated) return "Yeni sinyaller için kazanç oranını ayarlardan değiştirebilirsin.";
   if (record) {
-    const others = view.others ? ` ${view.others} açık tahmin daha.` : "";
-    return `Sinyal ${hhmmss(record.lockedAt)}’te kilitlendi. ${record.src === "okx" ? "Giriş OKX endeksi" : "Giriş endeksi"} ${money(coin, record.p0)}, bitiş ${hhmm(record.h[horizon].exitTime)}.${others}`;
+    const others = view.others ? `\n${view.others} açık tahmin daha` : "";
+    return `Sinyal ${hhmmss(record.lockedAt)}’te kilitlendi. ${record.src === "okx" ? "Giriş OKX endeksi" : "Giriş endeksi"} ${money(coin, record.p0)}, bitiş ${hhmm(record.h[horizon].exitTime)}${others}`;
   }
+  if (state === "STALE" && !view.unconfirmed) return view.heardAt ? `Son veri ${hhmmss(view.heardAt)}, yeniden bağlanılıyor` : "Yeniden bağlanılıyor";
   if (state === "WAIT" && view.near && !view.beyond && !view.failedBreak && !view.skipped) {
     const { levels } = view.provisional, upper = view.near < 0;
     return `${money(coin, upper ? levels.up : levels.down)} ${upper ? "üstünde" : "altında"} kapanırsa ${upper ? "SHORT" : "LONG"}, ${horizon} dakika içinde kırılma ihtimali ${odds((upper ? view.odds.up : view.odds.down).close)}.`;

@@ -59,9 +59,13 @@ export class VirtualWorld {
     }
   }
 
-  /** The page sleeps: time passes, nothing runs, every socket dies silently. */
+  /** The page sleeps: time passes, nothing runs, and what piled up arrives late before every socket dies. */
   sleep(ms) {
-    this.sockets.clear();
+    const piled = this.time + 1000;
     this.time += ms;
+    for (const socket of this.sockets) {
+      for (let k = 0; k < 30; k++) for (const data of messages[socket.id]("BTC", piled + k)) socket.onmessage({ data });
+    }
+    this.sockets.clear();
   }
 }

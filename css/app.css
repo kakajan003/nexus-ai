@@ -50,6 +50,7 @@ nav{padding-top:env(safe-area-inset-top,0px)}
 .logo{color:inherit;text-decoration:none}
 .amb{color:var(--amb)}
 .off{opacity:.45}
+.pc [data-foot]{white-space:pre-line}
 .note{margin-top:12px;border-color:var(--amb);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
 .wide{width:100%}
 .hint{margin-top:10px}

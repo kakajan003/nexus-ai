@@ -20,6 +20,7 @@ const says = (view, text) => assert.equal(why(view).text, text);
 
 test("the sentences of SPEC.md 7.1, word for word", () => {
   says(idle({ state: "LOADING", progress: 700 }), "Geçmiş mumlar yükleniyor, 700/1800");
+  says(idle({ state: "LOADING", progress: 1800 }), "Geçmiş mumlar yükleniyor, 1800/1800");
   says(idle({ state: "STALE" }), "Bağlantı koptu, tahmin durduruldu. Veri tazelenene kadar yön gösterilmez.");
   says(idle(), "5 dakikalık mum 45.643,1 üstünde kapanırsa ve şartlar tutarsa SHORT. 10 dakika içinde kırılma ihtimali %36, geçerli sinyal ihtimali %16.");
   says(idle({ near: -1 }), "5 dakikalık mum 44.786,2 altında kapanırsa ve şartlar tutarsa LONG. 10 dakika içinde kırılma ihtimali %1’den az, geçerli sinyal ihtimali %1’den az.");
@@ -36,13 +37,29 @@ test("the sentences of SPEC.md 7.1, word for word", () => {
   says(open("RESULT", {}, { exit: 45613.9, result: "won", resolvedBy: "mexc-live" }), "Tahmin doğru çıktı. Endeks 45.719,3 iken 45.613,9 oldu.");
   says(open("RESULT", {}, { exit: 45800, result: "lost", resolvedBy: "mexc-live" }), "Tahmin yanlış çıktı. Endeks 45.719,3 iken 45.800,0 oldu.");
   says(open("RESULT", {}, { exit: 45719.3, result: "tie", resolvedBy: "mexc-live" }), "Berabere, para iade. Endeks 45.719,3 iken 45.719,3 oldu.");
-  assert.equal(footline(open("SIGNAL")), `Sinyal ${hhmm(CLOSE)}:00’te kilitlendi. Giriş endeksi 45.719,3, bitiş ${hhmm(CLOSE + 10 * MIN)}.`);
+  const lock = `Sinyal ${hhmm(CLOSE)}:00’te kilitlendi. Giriş endeksi 45.719,3, bitiş ${hhmm(CLOSE + 10 * MIN)}`;
+  assert.equal(footline(open("SIGNAL")), lock);
+  assert.equal(footline(open("LATE", { others: 2 })), `${lock}\n2 açık tahmin daha`);
+});
+
+test("a result shows the difference, from the index that settled it", () => {
+  const won = { exit: 45613.9, result: "won", resolvedBy: "mexc-live" };
+  assert.deepEqual(countdown(open("RESULT", {}, won)), { label: "Fark", value: "-105,4" });
+  assert.equal(countdown(open("RESULT", {}, { ...won, resolvedBy: "okx-live" })).value, "-106,1");
+  says(open("RESULT", {}, { ...won, resolvedBy: "okx-live" }), "Tahmin doğru çıktı. OKX endeksi 45.720,0 iken 45.613,9 oldu.");
+  assert.equal(countdown(open("RESULT", {}, { result: "unresolved" })), null);
+  const { tone, lead, text } = why(open("RESULT", { stale: true }, won));
+  assert.deepEqual([tone, lead], ["up", "Tahmin doğru çıktı."]);
+  assert.match(text, /oldu\. Bağlantı koptu, tahmin durduruldu\. Veri tazelenene kadar yön gösterilmez\.$/);
 });
 
 test("a dead feed hides the entry countdown", () => {
   assert.equal(countdown(open("SIGNAL")).value, "40 sn");
   assert.equal(countdown(open("SIGNAL", { stale: true })), null);
   assert.match(why(open("SIGNAL", { stale: true })).text, /^Bağlantı koptu/);
+  assert.equal(footline(idle({ state: "STALE", heardAt: CLOSE })), `Son veri ${hhmm(CLOSE)}:00, yeniden bağlanılıyor`);
+  assert.equal(footline(idle({ state: "STALE", heardAt: null })), "Yeniden bağlanılıyor");
+  assert.equal(footline(idle({ state: "STALE", unconfirmed: true, heardAt: CLOSE })), "");
 });
 
 test("Turkish numbers and Ashgabat time", () => {

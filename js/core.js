@@ -12,20 +12,16 @@ export class Core {
     Object.assign(this, { env, store, onStuck, settings: { horizon: HORIZONS[0], payout: PAYOUT.initial }, records: new Map(), storageFailed: !store.persistent });
     this.feeds = new Feeds(env);
     this.coins = Object.fromEntries(COINS.map((c) => [c, {
-      evaluated: 0, last: null, marks: [], skipped: 0, askedAt: 0, provisional: null, provisionalKey: "",
+      evaluated: 0, last: null, marks: [], skipped: new Set(), askedAt: 0, provisional: null, provisionalKey: "",
     }]));
   }
 
   async start() {
     this.lastTick = this.resumedAt = this.env.now();
-    try {
-      const saved = await this.store.getSetting("screen");
-      if (HORIZONS.includes(saved?.horizon)) this.settings.horizon = saved.horizon;
-      if (saved?.payout >= PAYOUT.min && saved.payout <= PAYOUT.max) this.settings.payout = saved.payout;
-      await this.loadRecords();
-    } catch {
-      this.storageFailed = true;
-    }
+    const saved = await this.save(() => this.store.getSetting("screen"));
+    if (HORIZONS.includes(saved?.horizon)) this.settings.horizon = saved.horizon;
+    if (saved?.payout >= PAYOUT.min && saved.payout <= PAYOUT.max) this.settings.payout = saved.payout;
+    await this.save(() => this.loadRecords());
     this.feeds.start();
     this.tick();
   }
@@ -40,8 +36,16 @@ export class Core {
     this.save(() => this.store.setSetting("screen", { ...this.settings }));
   }
 
+  /** Runs one storage operation. A failure never stops the page, it only shows a notice. */
   async save(work) {
-    try { return await work(); } catch { this.storageFailed = true; return null; }
+    try {
+      const result = await work();
+      this.storageFailed = !this.store.persistent;
+      return result;
+    } catch {
+      this.storageFailed = true;
+      return null;
+    }
   }
 
   tick() {
@@ -71,15 +75,15 @@ export class Core {
 
   watchClose(coin) {
     const { feeds } = this, state = this.coins[coin];
-    if (!feeds.complete(coin) || feeds.upToDate(coin)) return;
+    if (feeds.upToDate(coin)) return;
     const now = feeds.now(), boundary = Math.floor(now / CANDLE_MS) * CANDLE_MS, since = now - boundary;
-    if (since >= LIVE.confirmAskMs && now - state.askedAt >= LIVE.confirmAskMs) {
+    if (feeds.complete(coin) && since >= LIVE.confirmAskMs && now - state.askedAt >= LIVE.confirmAskMs) {
       state.askedAt = now;
       feeds.askLast(coin);
     }
     // A page that slept through the close did not fail to confirm it.
     const awakeSince = this.resumedAt + now - this.env.now();
-    if (since >= LIVE.confirmGiveUpMs && awakeSince < boundary - LIVE.confirmGiveUpMs) state.skipped = boundary - CANDLE_MS;
+    if (since >= LIVE.confirmGiveUpMs && awakeSince < boundary - LIVE.confirmGiveUpMs) state.skipped.add(boundary - CANDLE_MS);
   }
 
   evaluate(coin) {
@@ -93,7 +97,7 @@ export class Core {
     for (let i = last - CHART_CANDLES; i <= last; i++) {
       const e = evaluateAt(series, i);
       const missed = e.openTime > state.evaluated && now - (e.openTime + CANDLE_MS) < LIVE.catchUpMs;
-      if (missed && e.valid && e.openTime !== state.skipped) this.lock(coin, e, now);
+      if (missed && e.valid && !state.skipped.has(e.openTime)) this.lock(coin, e, now);
       if (i === last) state.last = e;
       if (e.valid && !state.marks.some((m) => m.t === e.openTime)) state.marks.push({ t: e.openTime, push: e.push });
     }
@@ -116,8 +120,9 @@ export class Core {
       if (!settle(record, now, (ts) => this.feeds.indexAt(record.coin, ts))) continue;
       const settled = structuredClone(record);
       this.save(async () => {
-        const stored = await this.store.update(record.id, (r) => mergeSettled(r, settled));
-        if (stored) mergeSettled(record, stored);
+        // A record that could not be stored when it was locked gets another chance here.
+        const stored = await this.store.update(record.id, (r) => mergeSettled(r, settled)) ?? await this.store.add(settled);
+        mergeSettled(record, stored);
       });
     }
   }
@@ -129,7 +134,9 @@ export class Core {
     if (!last || !this.feeds.complete(coin)) return null;
     // Between a close and its confirmation the finished candle stays on the screen.
     if (!this.feeds.upToDate(coin) && state.provisional) return state.provisional;
-    const live = forming?.t === last.t + CANDLE_MS ? forming : { t: last.t + CANDLE_MS, o: last.c, h: last.c, l: last.c, c: last.c, v: 0 };
+    // Until its first message the new candle is only assumed to stand still; `known` keeps that off the chart.
+    const known = forming?.t === last.t + CANDLE_MS;
+    const live = known ? forming : { t: last.t + CANDLE_MS, o: last.c, h: last.c, l: last.c, c: last.c, v: 0 };
     const key = `${live.t}|${live.c}|${live.h}|${live.l}|${live.v}`;
     if (key !== state.provisionalKey) {
       const candles = [...run, live], i = run.length;
@@ -138,7 +145,7 @@ export class Core {
       const levels = { up: evaluation.values.levelUp, down: evaluation.values.levelDn, atr: series.atr[i - 1] };
       const push = evaluation.push || (levels.up - live.c <= live.c - levels.down ? 1 : -1);
       state.provisionalKey = key;
-      state.provisional = { evaluation, levels, candle: live, toward: { ...measureToward(series, i, push), broke: Boolean(evaluation.side) } };
+      state.provisional = { evaluation, levels, candle: live, known, toward: { ...measureToward(series, i, push), broke: Boolean(evaluation.side) } };
     }
     return state.provisional;
   }
@@ -152,13 +159,13 @@ export class Core {
     const card = cardState({
       records: [...this.records.values()].filter((r) => r.coin === coin), now, horizon, payout: this.settings.payout,
       loaded: Boolean(provisional), feed: feeds.candleFeed(coin), upToDate, last: state.last,
-      skipped: state.last !== null && state.skipped === state.last.openTime,
+      skipped: state.last !== null && state.skipped.has(state.last.openTime),
       provisional: provisional?.evaluation, levels: provisional?.levels, price: provisional?.candle.c,
     });
     return {
       coin, horizon, now, ...card, provisional, marks: state.marks, price: feeds.price(coin),
       progress: Math.min(feeds.series[coin].run.length, LIVE.historyCandles),
-      closed: feeds.series[coin].run, indexSource: feeds.indexSource(coin),
+      closed: feeds.series[coin].run, heardAt: feeds.heardAt(coin),
     };
   }
 }

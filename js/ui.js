@@ -1,4 +1,4 @@
-import { COINS, HORIZONS, LIVE, LIVE_FEEDS, PAYOUT, PROB, RULE_VERSION, SITE_VERSION, SOCKETS } from "./config.js";
+import { CANDLE_MS, COINS, HORIZONS, LIVE, LIVE_FEEDS, PAYOUT, PROB, RULE_VERSION, SITE_VERSION, SOCKETS } from "./config.js";
 import { candleText, drawCandles, drawWeeks, sparkline, weekAt } from "./chart.js";
 import { Core } from "./core.js";
 import { breakEven } from "./engine.js";
@@ -161,8 +161,9 @@ function renderCard(view) {
   text(c.word, word);
   c.trial.hidden = horizon === HORIZONS[0];
   const reason = why(view);
-  text(c.why, reason.text);
-  tone(c.why, `why ${reason.tone}`);
+  put(c.why, "why", `${reason.tone}|${reason.lead}|${reason.text}`, () => {
+    c.why.replaceChildren(...(reason.tone ? [el("b", reason.tone, reason.lead), reason.text.slice(reason.lead.length)] : [reason.text]));
+  });
   const clock = countdown(view);
   const bar = clock?.fill === undefined ? "" : `<div class="bar"><i style="width:${(Math.max(0, Math.min(1, clock.fill)) * 100).toFixed(1)}%;background:var(--${clock.tone})"></i></div>`;
   const count = clock ? `<div class="row"><span class="mut">${clock.label}</span><b${clock.tone === "amb" ? ' class="amb"' : ""}>${clock.value}</b></div>${bar}` : "";
@@ -244,14 +245,15 @@ function render() {
 }
 
 function drawChart() {
-  const view = core.view(screen.chartCoin), { coin, closed, provisional, price } = view;
+  const view = core.view(screen.chartCoin), { coin, closed, provisional, price, now } = view;
   if (!provisional || price === null) { text($("ctip"), "Mumlar yükleniyor."); return; }
-  const live = { ...provisional.candle };
-  live.c = price;
-  live.h = Math.max(live.h, price);
-  live.l = Math.min(live.l, price);
+  const candles = closed.slice(-400), { candle, known } = provisional;
+  if (known) {
+    const running = now < candle.t + CANDLE_MS;
+    candles.push(running ? { ...candle, c: price, h: Math.max(candle.h, price), l: Math.min(candle.l, price) } : candle);
+  }
   const chosen = drawCandles($("cv"), {
-    coin, candles: [...closed.slice(-400), live], minutes: screen.minutes, price, levels: provisional.levels, marks: view.marks, hoverX: screen.hoverX,
+    coin, candles, minutes: screen.minutes, price, levels: provisional.levels, marks: view.marks, hoverX: screen.hoverX,
   });
   if (chosen) text($("ctip"), candleText(coin, chosen));
 }
