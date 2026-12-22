@@ -21,6 +21,10 @@ Personal BTC/ETH direction site for 10, 30 and 60 minutes. Static files on GitHu
 8. The site loads nothing from third-party hosts except the exchange data in `SPEC.md` 5.1.
 9. No secret of any kind in this public repository.
 
+## The second page, `iki-mum/`
+
+"2 Mum Kırılım", the user's own ETH 15-minute rule, built from their document of 22 December 2026. A page of its own at `/nexus-ai/iki-mum/`; it shares only `js/format.js`, `js/dom.js`, `js/sound.js` and the fonts, and it never influences NEXUS. Its rule (`iki-mum-1.0`) is frozen like the other one. `data/iki-mum/expected.csv.gz` comes from a second, separate implementation (`tools/iki-mum-check.py`); if they disagree, find out why. `iki-mum/deneme.json` is only written by `tools/iki-mum.mjs`. The rule has no stop, so the two-year result stays above the card.
+
 ## How to work
 
 - One phase of `SPEC.md` section 11 at a time. At its end: run everything, look at the screenshots, open the pull request, write the Turkish summary, stop.

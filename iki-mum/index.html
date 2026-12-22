@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>2 Mum Kırılım, ETH 15 dk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M7 2v18M15 2v18' stroke='%23b7a4ff' stroke-width='2'/%3E%3Cpath d='M4 9h6v8H4zM12 4h6v8h-6z' fill='%23b7a4ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css?v=1">
+<script type="module" src="js/page.js"></script>
+</head>
+<body>
+<nav><div class="w"><h1>2 Mum Kırılım<small>ETH, 15 dakika</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
+<main class="w">
+<p class="card risk" id="risk" hidden></p>
+<section class="card" aria-live="polite"><div class="row"><h2>Ethereum</h2><span class="px" id="px">–</span></div>
+<p class="word mut" id="word">BEKLE</p><p><b id="lead"></b> <span id="why">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</span></p>
+<dl class="kv" id="rows" hidden></dl><p class="mut sm gap" id="clock"></p></section>
+<section class="card"><div class="row"><h2>Grafik</h2><div class="seg" id="kind" role="group" aria-label="Mum türü"></div></div><svg id="cv" role="img" aria-label="ETH 15 dakikalık mumlar"></svg><p class="mut sm gap">Turuncu üçgenler dönüş noktaları. Hesap Heikin Ashi mumlarıyla yapılır, giriş ve hedef gerçek fiyatla izlenir.</p></section>
+<section class="card"><h2>1 Aralık’tan beri</h2><p class="mut sm" id="since"></p><dl class="kv" id="sum" hidden></dl><div id="trades"></div></section>
+<section class="card" id="test" hidden><h2>İki yıllık deneme</h2><p class="mut sm" id="period"></p><div id="numbers"></div>
+<h2 class="gap">Hangi ay başlasaydın?</h2><p class="mut sm">1000 dolarla o ayın ilk günü başlayan hesabın 22 Aralık 2026’daki değeri. Kırmızı olanlarda bir işlem hâlâ zararda ve açık.</p><ul class="starts" id="starts"></ul><p class="sm" id="verdict"></p></section>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<details class="gap"><summary>Kural ve riskler</summary><ul class="plain">
+<li>1. mum, son dönüş noktasının gövde seviyesini geçer. Hemen sonraki 2. mum bunu onaylar. Araya mum girerse kurulum biter.</li>
+<li>Likidite süzgeci: son 24 saatte fiyatın %3 yakınında henüz alınmamış tepe ve dipleri sayar. Sinyal, çok olan tarafa doğruysa geçer. Bu yaklaşık bir ölçüdür, gerçek likidasyon verisi değildir.</li>
+<li>Tek çıkış hedeftir. Zarar durdurma ve süre sınırı yoktur. Yanlış bir işlem aylarca açık kalabilir.</li>
+<li>Kaldıraç kullanma. 20x kaldıraçta fiyatın %5 ters gitmesi hesabı sıfırlar.</li>
+<li>Hesap 1000 dolarla, kaldıraçsız, girişte ve çıkışta %0,055 komisyonla yapılır. Kayma ve fonlama ücreti yoktur, gerçek sonuç daha kötü olur.</li>
+<li>TradingView’de denersen grafiği normal muma al. Heikin Ashi grafiğinde görünen kâr gerçek fiyat değildir.</li>
+</ul></details></section>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+</main>
+</body>
+</html>
