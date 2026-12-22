@@ -12,30 +12,58 @@ describe("iki-mum page", { concurrency: 3 }, () => {
   const finish = async (s) => { assert.deepEqual(s.errors, []); await s.page.close(); };
   const read = (s, id) => s.page.textContent(`#${id}`);
 
-  test("a signal at the close, its lines, the end of the entry moment, the touch, and the record", async () => {
-    const s = await openIkiMum(site, { start: at(22, 2, 29, 50) });
+  test("a signal at the close, the wait, the entry at the broken level, the touch of the target, and the record", async () => {
+    const s = await openIkiMum(site, { start: at(19, 21, 14, 50) });
     await s.until("lead", /^1\. mum geldi, yön LONG\.$/);
     assert.equal(await read(s, "word"), "BEKLE");
     await s.skip(12000);
-    await s.until("lead", /^Yeni sinyal\.$/);
+    await s.until("lead", /^Yeni sinyal, daha girme\.$/);
     assert.equal(await read(s, "word"), "LONG");
-    assert.match(await read(s, "rows"), /^Giriş1\.495,00Hedef1\.512,88.*üstte 4, altta 2Değmezse stop25 Ara 10:30$/);
-    assert.deepEqual(await s.page.locator("#cv rect + text").allTextContents().then((x) => x.filter((t) => /[A-ZİŞ]{5}/.test(t))), ["HEDEF 1.512,88", "GİRİŞ 1.495,00", "KIRILIM 1.486,87"]);
+    assert.match(await read(s, "why"), /^Fiyat 1\.548,61 seviyesine inince gir\. Önce hedefe giderse bu sinyal biter\.$/);
+    assert.match(await read(s, "rows"), /^Giriş seviyesi1\.548,61Hedef1\.572,41.*üstte 5, altta 2Gelmezse biter21 Ara 03:15$/);
+    const lines = () => s.page.locator("#cv rect + text").allTextContents().then((x) => x.filter((t) => /[A-ZİŞ]{5}/.test(t)));
+    assert.deepEqual(await lines(), ["HEDEF 1.572,41", "GİRİŞ 1.548,61"]);
+    assert.match(await read(s, "trades"), /^YönGirişNetLONG20 Ara 02:151\.548,61hedef 1\.572,41–giriş bekleniyor/);
     await s.skip(120000);
+    await s.until("lead", /^Sinyal var, giriş bekleniyor\.$/);
+    // Five hours later the price touches the level inside the open candle.
+    await s.skip(at(20, 2, 40) - at(19, 21, 17));
+    await s.until("rows", /Seviyeye kalan/);
+    s.whole = true;
+    await s.skip(4000);
+    await s.until("lead", /^Giriş geldi\.$/);
+    assert.match(await read(s, "rows"), /^Giriş1\.548,61Hedef1\.572,41.*Geçen mum0 \/ 100.*Değmezse kapanır21 Ara 08:45$/);
+    s.whole = false;
+    await s.skip(at(20, 13, 5) - at(20, 2, 40));
     await s.until("lead", /^Açık işlem\.$/);
-    await s.skip(at(22, 3, 5) - at(22, 2, 32));
-    await s.until("rows", /Geçen mum2 \/ 300/);
-    // The price touches the target inside the open candle: closed at once, and the same after the candle.
+    await s.until("rows", /Geçen mum41 \/ 100/);
+    // The target is touched inside the open candle: closed at once, and the same after the candle.
     s.whole = true;
     await s.skip(4000);
     await s.until("word", /^KAPANDI$/);
-    const row = /^YönGirişNetLONG22 Ara 07:3045 dk1\.495,00hedef 1\.512,88hedefe değdi\+%1,0\d\+1,0\d \$en kötü −%0,1/;
+    const row = /^YönGirişNetLONG20 Ara 07:3010 saat 30 dk1\.548,61hedef 1\.572,41hedefe değdi\+%1,42\+1,42 \$en kötü −%0,9/;
     assert.match(await read(s, "trades"), row);
     s.whole = false;
     await s.skip(900000);
     await s.until("word", /^BEKLE$/);
-    assert.match(await read(s, "why"), /^Son işlem hedefe değdi: \+%1,08\. /);
+    assert.match(await read(s, "why"), /^Son işlem hedefe değdi: \+%1,43\. /);
     assert.match(await read(s, "trades"), row);
+    await finish(s);
+  });
+
+  test("a signal whose target comes first opens nothing and says so", async () => {
+    const s = await openIkiMum(site, { start: at(22, 3, 4) });
+    await s.until("lead", /^Sinyal var, giriş bekleniyor\.$/);
+    await s.until("sum", /Geri gelmeyen sinyal4Şu anGiriş bekleniyor$/);
+    s.whole = true;
+    await s.skip(4000);
+    await s.until("lead", /^Sinyal bitti\.$/);
+    assert.match(await read(s, "why"), /^Fiyat geri gelmeden hedefe gitti, işlem açılmadı\. Emrin varsa iptal et\./);
+    assert.match(await read(s, "sum"), /Geri gelmeyen sinyal5Şu anBoşta$/);
+    s.whole = false;
+    await s.skip(900000);
+    await s.until("why", /^Son sinyal bitti: fiyat geri gelmeden hedefe gitti\. /);
+    await s.until("sum", /Geri gelmeyen sinyal5Şu anBoşta$/);
     await finish(s);
   });
 
@@ -43,7 +71,7 @@ describe("iki-mum page", { concurrency: 3 }, () => {
     const s = await openIkiMum(site, { start: at(22, 5, 40) }), { page } = s;
     await s.until("since", /Bybit fonlaması kazançların içinde/);
     const sum = await read(s, "sum");
-    assert.match(sum, /^1000 \$, kaldıraçsız1\.0\d\d100 \$, 1x, toplam\+\d,\d\d \$Hedefe değen7 \/ 8Süzgeçten geçen sinyal12 \/ 42$/);
+    assert.match(sum, /^1000 \$, kaldıraçsız98\d100 \$, 1x, toplam−1,\d\d \$Hedefe değen işlem3 \/ 6Süzgeçten geçen sinyal12 \/ 42Geri gelmeyen sinyal5Şu anBoşta$/);
     const record = await read(s, "trades"), first = s.asked.filter((u) => u.includes("candles")).length;
     assert.ok(first >= 7);
     s.asked.length = 0;
@@ -59,11 +87,11 @@ describe("iki-mum page", { concurrency: 3 }, () => {
   });
 
   test("without OKX no direction looks usable, and it comes back by itself", async () => {
-    const s = await openIkiMum(site, { start: at(20, 2, 7) });
+    const s = await openIkiMum(site, { start: at(20, 9, 7) });
     await s.until("word", /LONG/);
     s.down = true;
     await s.skip(25000);
-    await s.until("stat", /^Bağlantı yok, son veri 07:0\d$/);
+    await s.until("stat", /^Bağlantı yok, son veri 14:0\d$/);
     assert.match(await read(s, "lead"), /Veri eski/);
     assert.match(await s.page.getAttribute("#word", "class"), /mut/);
     s.down = false;
@@ -73,22 +101,22 @@ describe("iki-mum page", { concurrency: 3 }, () => {
   });
 
   test("amount and leverage change every sum, are remembered, and a wrong amount is refused", async () => {
-    const s = await openIkiMum(site, { start: at(20, 2, 7) }), { page } = s;
+    const s = await openIkiMum(site, { start: at(20, 9, 7) }), { page } = s;
     await s.until("lead", /Açık işlem/);
     await s.until("ladder", /100x/);
     assert.match(await read(s, "size"), /^100 \$ ile 1x, yani 100 dolarlık işlem\.$/);
-    // 1557.14 -> 1562.53, less 0.11 of fees and one payment of 0.0029%: 0.233.
-    assert.match(await read(s, "money"), /^Şu an\+0,23 \$Hedefe değerse\+0,87 \$/);
+    // 1548.61 -> 1551.68, less 0.11 of fees and one payment: 0.08.
+    assert.match(await read(s, "money"), /^Şu an\+0,08 \$Hedefe değerse\+1,42 \$/);
     await page.fill("#amount", "1.000");
     await page.click("#leverage button[data-v='20']");
     assert.match(await read(s, "size"), /^1\.000 \$ ile 20x, yani 20\.000 dolarlık işlem\.$/);
-    // 1557.14, 4.47% lower: 20x is gone there.
-    assert.match(await read(s, "money"), /Hedefe değerse\+17\d \$Stop olan, ortalama−\d{3} \$Paran sıfırlanır1\.487,\d\d olursa$/);
+    // 1548.61, 4.47% lower: 20x is gone there.
+    assert.match(await read(s, "money"), /Hedefe değerse\+28\d \$Değmeyen, ortalama−\d{3} \$Paran sıfırlanır1\.479,\d\d olursa$/);
     assert.equal(await page.locator("#ladder tr").count(), 9);
-    assert.match(await page.textContent("#ladder tr.on"), /^20x\+\d+ \$−[\d.]+ \$44$/);
-    assert.match(await read(s, "trades"), /300 mum, stop−%3,\d\d−1\.000 \$, bitti/, "the stopped trade went 6% the wrong way first");
+    assert.match(await page.textContent("#ladder tr.on"), /^20x\+\d+ \$−[\d.]+ \$25$/);
+    assert.match(await read(s, "trades"), /100 mum doldu−%3,95−1\.000 \$, bitti/, "that trade went 7% the wrong way");
     // 0.01% of 20,000 dollars.
-    await s.until("funding", /Oran, şu an\+%0,0100Ödemeye kalan5 saat 5\d dkLONG açıksa−2,00 \$SHORT açıksa\+2,00 \$/);
+    await s.until("funding", /Oran, şu an\+%0,0100Ödemeye kalan6 saat 5\d dkLONG açıksa−2,00 \$SHORT açıksa\+2,00 \$/);
     await page.fill("#amount", "abc");
     assert.ok(await page.isVisible("#amount-help"));
     assert.match(await read(s, "size"), /^1\.000 \$/);
@@ -108,11 +136,11 @@ describe("iki-mum page", { concurrency: 3 }, () => {
 
   test("the risk stands above the card, the two-year numbers are the file's, nothing overflows", async () => {
     await Promise.all([360, 390, 768, 1280].map(async (width) => {
-      const s = await openIkiMum(site, { start: at(22, 2, 31), width }), { page } = s;
-      await s.until("risk", /^Bu kural iki yılda zarar etti\. 245 işlemin 209 tanesi hedefe değdi, 36 tanesi 300 mumda stop oldu\. .* 1000 dolar \d{3} dolara indi\. En kötü stop −%27,\d\.$/);
+      const s = await openIkiMum(site, { start: at(20, 2, 46), width }), { page } = s;
+      await s.until("risk", /^Bu kural iki yılda para kazandırmadı\. 185 işlemin 118 tanesi hedefe değdi, 67 tanesi 100 mumda kapandı\. Kaldıraçsız 1000 dolar 988 dolar oldu\. Tek işlemde en büyük zarar −%9,4\.$/);
       await s.until("word", /LONG/);
       assert.ok(await page.evaluate(() => document.querySelector("#risk").getBoundingClientRect().bottom <= document.querySelector("#word").getBoundingClientRect().top));
-      assert.match(await read(s, "numbers"), /1 günde hedefe değdi%73,0%69,5300 mumda değdi%84,5%82,5/);
+      assert.match(await read(s, "numbers"), /Fiyat girişe döndü%66,5%64,7Girilen hedefe değdi%63,1%61,4/);
       assert.equal(await page.locator("#starts .bad").count(), 20);
       await page.click("#kind button:nth-child(2)");
       await page.click("summary");

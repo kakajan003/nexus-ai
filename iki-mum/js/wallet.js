@@ -34,22 +34,22 @@ export class Wallet {
     return resultOf({ ...trade, funding: fundingOf(trade, rates ?? []) }, this.x, this.amount);
   }
 
-  render({ position, current, ticker, now, rates }) {
+  render({ position, order, current, ticker, now, rates }) {
     const { x, amount } = this, size = amount * x;
     text($("size"), `${num(amount, amount % 1 ? 2 : 0)} $ ile ${x}x, yani ${num(size, size % 1 ? 2 : 0)} dolarlık işlem.`);
-    const move = position ? liquidationMove(position.side, x) : Math.min(liquidationMove("LONG", x), liquidationMove("SHORT", x)), rows = [];
+    const plan = position ?? (order ? { side: order.side, entry: order.level } : null), move = plan ? liquidationMove(plan.side, x) : Math.min(liquidationMove("LONG", x), liquidationMove("SHORT", x)), rows = [];
     if (position) {
       const open = { ...position, net: netOf(position.side, position.entry, current.c), worst: Math.min(position.worst, adverse(position, current)), funding: fundingOf({ ...position, exitTime: now - RULE.barMs }, rates ?? []) };
       const live = resultOf(open, x, amount), goal = resultOf({ ...open, net: netOf(position.side, position.entry, position.target) }, x, amount);
       rows.push(["Şu an", live.wiped ? `${usd(-amount)}, sıfırlandı` : usd(live.money)], ["Hedefe değerse", live.wiped ? "–" : usd(goal.money)]);
-    }
+    } else if (order) rows.push(["Hedefe değerse", usd(amount * x * netOf(order.side, order.level, order.target))]);
     if (this.test) {
       const average = (list) => totalOf(list, x, amount).money / list.length, hits = this.test.filter((t) => t.hit), stops = this.test.filter((t) => !t.hit);
-      if (!position) rows.push(["Hedefe değen, ortalama", usd(average(hits))]);
-      rows.push(["Stop olan, ortalama", usd(average(stops))]);
+      if (!position && !order) rows.push(["Hedefe değen, ortalama", usd(average(hits))]);
+      rows.push(["Değmeyen, ortalama", usd(average(stops))]);
     }
-    const sign = position?.side === "LONG" ? -1 : 1;
-    rows.push(["Paran sıfırlanır", move >= 0.98 ? "Bu x’te çok zor" : position ? `${price(position.entry * (1 + sign * move))} olursa` : `${pct(move * 100, 1)} ters giderse`]);
+    const sign = plan?.side === "LONG" ? -1 : 1;
+    rows.push(["Paran sıfırlanır", move >= 0.98 ? "Bu x’te çok zor" : plan ? `${price(plan.entry * (1 + sign * move))} olursa` : `${pct(move * 100, 1)} ters giderse`]);
     pairs($("money"), rows);
     this.renderFunding(ticker, now, size);
     if (this.test) this.renderLadder();

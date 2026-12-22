@@ -27,19 +27,21 @@ async function pull() {
   try {
     if (!live.clockKnown) { live.offset = await clockOffset(); live.clockKnown = true; }
     const last = live.book.state.bars.at(-1), { closed, forming } = await candlesSince(last ? last.t + RULE.barMs : START, now());
-    let entered = null;
-    for (const { closed: _, ...bar } of closed) {
-      const { signal } = feed(live.book, bar);
-      if (signal?.entered) entered = signal;
-    }
+    for (const { closed: _, ...bar } of closed) feed(live.book, bar);
     if (closed.length) remember(BOOK, JSON.stringify(live.book));
     if (closed.length || !live.pools) live.pools = live.book.state.bars.length ? liquidity(live.book.state.bars) : null;
     Object.assign(live, { forming, heardAt: Date.now(), ready: live.book.state.bars.length > 0 });
-    if (entered && $("sound").checked && decision(view()).fresh) beep(`${entered.time}`, 2);
+    announce();
   } catch { /* The status line tells the age of the data. */ } finally {
     live.busy = false;
     render();
   }
+}
+
+/** Two short tones when a signal comes, and again when the price reaches its entry. */
+function announce() {
+  const { position, order } = settle(live.book, live.forming), event = position ?? order;
+  if (event && $("sound").checked && decision(view()).fresh) beep(`${position ? "entry" : "signal"}${event.time}`, 2);
 }
 
 /** Without them the list still stands, and says that funding is not in it. */
@@ -49,27 +51,29 @@ async function pullRates() {
 
 const view = () => ({ book: live.book, forming: live.forming, now: now(), stale: stale(), liquidity: live.pools });
 
-function renderTrades({ trades, position }) {
-  const { signals, raw } = live.book, { rates } = live, { x, amount } = wallet, key = `${trades.length}|${signals.length}|${raw}|${position?.time}|${rates?.length}|${x}|${amount}`;
+function renderTrades({ trades, position, order, missed }) {
+  const { signals, raw } = live.book, { rates } = live, { x, amount } = wallet, dropped = live.book.dropped.length + (missed ? 1 : 0), key = `${trades.length}|${dropped}|${signals.length}|${raw}|${position?.time}|${order?.time}|${rates?.length}|${x}|${amount}`;
   if ($("trades").dataset.key === key) return;
   $("trades").dataset.key = key;
   const net = (t) => t.net + fundingOf(t, rates ?? []), curve = [RULE.capital];
   for (const t of trades) curve.push(curve.at(-1) * (1 + net(t)));
-  text($("since"), `Gerçek OKX mumlarıyla, belgenin başladığı günden beri, 300 mum stop ile. Sayfa kapalıyken olanlar da eklenir. ${rates ? "Bybit fonlaması kazançların içinde." : "Bybit’in geçmiş fonlaması okunamadı, kazançlara katılmadı."}`);
+  text($("since"), `Gerçek OKX mumlarıyla, belgenin başladığı günden beri. İşlem, fiyat kırılım seviyesine dönünce açılır. Sayfa kapalıyken olanlar da eklenir. ${rates ? "Bybit fonlaması kazançların içinde." : "Bybit’in geçmiş fonlaması okunamadı, kazançlara katılmadı."}`);
   show($("sum"), true);
   pairs($("sum"), [
     ["1000 $, kaldıraçsız", num(curve.at(-1), 0)], [`${num(amount, amount % 1 ? 2 : 0)} $, ${x}x, toplam`, usd(trades.reduce((sum, t) => sum + wallet.of(t, rates).money, 0))],
-    ["Hedefe değen", `${trades.filter((t) => t.hit).length} / ${trades.length}`], ["Süzgeçten geçen sinyal", `${signals.length} / ${raw}`],
+    ["Hedefe değen işlem", `${trades.filter((t) => t.hit).length} / ${trades.length}`], ["Süzgeçten geçen sinyal", `${signals.length} / ${raw}`],
+    ["Geri gelmeyen sinyal", num(dropped)], ["Şu an", position ? "İşlem açık" : order ? "Giriş bekleniyor" : "Boşta"],
   ]);
   const side = (s) => (s === "LONG" ? "up" : "dn");
   const rows = [...trades].reverse().map((t) => {
     const { money, wiped } = wallet.of(t, rates);
     return [
-      cell(t.side, side(t.side), when(closeOf(t.time)), duration(t.exitTime - t.time)), cell(price(t.entry), "", `hedef ${price(t.target)}`, t.hit ? "hedefe değdi" : "300 mum, stop"),
+      cell(t.side, side(t.side), when(t.time), duration(t.exitTime - t.time)), cell(price(t.entry), "", `hedef ${price(t.target)}`, t.hit ? "hedefe değdi" : `${RULE.limit} mum doldu`),
       cell(signed(net(t)), net(t) < 0 ? "dn" : "", wiped ? `${usd(money)}, bitti` : usd(money), `en kötü ${signed(t.worst, 1)}`),
     ];
   });
-  if (position) rows.unshift([cell(position.side, side(position.side), when(closeOf(position.time))), cell(price(position.entry), "", `hedef ${price(position.target)}`), cell("–", "", "hâlâ açık")]);
+  if (position) rows.unshift([cell(position.side, side(position.side), when(position.time)), cell(price(position.entry), "", `hedef ${price(position.target)}`), cell("–", "", "hâlâ açık")]);
+  if (order) rows.unshift([cell(order.side, "amb", when(closeOf(order.time))), cell(price(order.level), "", `hedef ${price(order.target)}`), cell("–", "", "giriş bekleniyor")]);
   $("trades").replaceChildren(rows.length ? table(["Yön", "Giriş", "Net"], rows) : el("p", "mut gap", "Henüz işlem yok."));
 }
 
@@ -88,24 +92,25 @@ function render() {
   show($("rows"), true);
   pairs($("rows"), d.rows);
   text($("clock"), old || !live.forming ? "" : `Mum kapanışına ${minutes(closeOf(live.forming.t) - now())}`);
-  const settled = settle(live.book, live.forming);
-  drawChart($("cv"), { bars, forming: live.forming, ashi: live.ashi, trade: settled.position ?? settled.trades.at(-1), open: Boolean(settled.position) });
-  wallet.render({ position: settled.position, current, ticker: funding.value, now: now(), rates: live.rates });
+  const settled = settle(live.book, live.forming), { position, order } = settled;
+  drawChart($("cv"), { bars, forming: live.forming, ashi: live.ashi, trade: position ?? (order ? { ...order, entry: order.level } : settled.trades.at(-1)), open: Boolean(position ?? order) });
+  wallet.render({ position, order, current, ticker: funding.value, now: now(), rates: live.rates });
   renderTrades(settled);
 }
 
 function renderTest(t) {
-  const lost = t.starts.filter((s) => s.worth < RULE.capital), closed = t.targets + t.stops;
-  $("risk").replaceChildren(el("b", "", "Bu kural iki yılda zarar etti. "), `${closed} işlemin ${t.targets} tanesi hedefe değdi, ${t.stops} tanesi 300 mumda stop oldu. Buna rağmen kaldıraçsız 1000 dolar ${num(t.worth)} dolara indi. En kötü stop `, el("span", "nb", `${signed(t.worst.net / 100, 1)}.`));
+  const lost = t.starts.filter((s) => s.worth < RULE.capital), trades = t.targets + t.closed, fell = t.worth < RULE.capital;
+  $("risk").replaceChildren(el("b", "", fell ? "Bu kural iki yılda para kazandırmadı. " : "Geçmiş sonuç kazanç sözü değildir. "), `${trades} işlemin ${t.targets} tanesi hedefe değdi, ${t.closed} tanesi ${RULE.limit} mumda kapandı. Kaldıraçsız 1000 dolar ${num(t.worth)} dolar oldu. Tek işlemde en büyük zarar `, el("span", "nb", `${signed(t.worst.net / 100, 1)}.`));
   show($("risk"), true);
-  text($("period"), `22 Aralık 2024 ile 22 Aralık 2026 arası, gerçek OKX mumları. ${num(t.signals)} sinyalin ${num(t.passed)} tanesi süzgeçten geçti.`);
+  text($("period"), `22 Aralık 2024 ile 22 Aralık 2026 arası, gerçek OKX mumları. ${num(t.signals)} sinyalin ${num(t.passed)} tanesi süzgeçten geçti, ${num(t.dropped)} sinyalde fiyat geri gelmedi.`);
   pairs($("facts"), [
-    ["Hedefe değen", `${pct(t.targets / closed * 100, 1)}`], ["Başa baş için gereken", pct(t.needed, 1)], ["Doğru işlem, ortalama", signed(t.gain / 100)], ["Stop, ortalama", signed(-t.loss / 100)],
+    ["Hedefe değen", pct(t.targets / trades * 100, 1)], ["Başa baş için gereken", pct(t.needed, 1)], ["Hedefe değen, ortalama", signed(t.gain / 100)], ["Değmeyen, ortalama", signed(-t.loss / 100)],
+    ["1000 $ ne oldu", num(t.worth)], ["Limit emir komisyonuyla", num(t.maker)],
   ]);
-  const line = (name, key) => [name, pct(t.alone[key], 1), pct(t.toss[key], 1)];
+  const line = (name, of) => [name, of(t.alone), of(t.toss)];
   $("numbers").replaceChildren(
-    table(["Sinyaller tek tek", "Bu kural", "Yazı tura"], [line("1 günde hedefe değdi", "day"), line("300 mumda değdi", "limit"), line("Önce %5’ten çok ters gitti", "over5")]),
-    el("p", "mut sm gap", "Yazı tura: rastgele anda, rastgele yöne, aynı uzaklıktaki hedefle girilen işlemler. İki sütun birbirine yakın, yani hedefe değmenin çoğu hedefin yakın olmasından gelir."),
+    table(["Sinyaller tek tek", "Bu kural", "Yazı tura"], [line("Fiyat girişe döndü", (x) => pct(x.filled, 1)), line("Girilen hedefe değdi", (x) => pct(x.hit, 1)), line("İşlem başına net", (x) => signed(x.net / 100))]),
+    el("p", "mut sm gap", "Yazı tura: rastgele anda, rastgele yöne, aynı uzaklıktaki giriş ve hedefle açılan işlemler. İki sütun ne kadar yakınsa, kuralın kendi katkısı o kadar azdır."),
     table(["Yönü bildi", "İsabet", "Sinyal"], Object.entries(t.direction).map(([m, x]) => [`${m} dakika sonra`, pct(x.hit, 1), num(x.n)])),
     el("p", "mut sm gap", "MEXC’in 10, 30 ve 60 dakikalık tahminleri için uygun değil: yön isabeti yarıdan az."),
   );

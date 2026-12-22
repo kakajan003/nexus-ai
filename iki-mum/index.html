@@ -26,14 +26,16 @@
 <section class="card"><h2>1 Aralık’tan beri</h2><p class="mut sm" id="since"></p><dl class="kv" id="sum" hidden></dl><div id="trades"></div></section>
 <section class="card" id="test" hidden><h2>İki yıllık deneme</h2><p class="mut sm" id="period"></p><dl class="kv" id="facts"></dl><div id="numbers"></div>
 <h2 class="gap">Hangi ay başlasaydın?</h2><p class="mut sm">1000 dolarla o ayın ilk günü başlayan hesabın 22 Aralık 2026’daki değeri. Kaldıraçsız, komisyon ve fonlama (Binance ve OKX geçmişi) içinde. Kırmızı olanlar zararda bitti.</p><ul class="starts" id="starts"></ul><p class="sm" id="verdict"></p></section>
-<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Sinyal gelince ve fiyat giriş seviyesine değince iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
 <details class="gap"><summary>Kural ve riskler</summary><ul class="plain">
 <li>1. mum, son dönüş noktasının gövde seviyesini geçer. Hemen sonraki 2. mum bunu onaylar. Araya mum girerse kurulum biter.</li>
 <li>Likidite süzgeci: son 24 saatte fiyatın %3 yakınında henüz alınmamış tepe ve dipleri sayar. Sinyal, çok olan tarafa doğruysa geçer. Bu yaklaşık bir ölçüdür, gerçek likidasyon verisi değildir.</li>
-<li>Fiyat hedefe bir kez değince işlem kapanır. Değmezse 300. mumun kapanışında, yani 3 gün 3 saat sonra stop olur.</li>
-<li>Stop zamana bağlıdır, fiyata bağlı değildir. 300 mum dolana kadar zarar büyüyebilir.</li>
+<li>Sinyal gelince hemen girilmez. LONG’da fiyat kırılım seviyesine inince, SHORT’ta çıkınca girilir.</li>
+<li>Fiyat geri gelmeden hedefe giderse ya da 100 mumda geri gelmezse sinyal biter. Beklerken gelen yeni sinyal eskisinin yerine geçer.</li>
+<li>Fiyat hedefe bir kez değince işlem kapanır. Değmezse girişten sonraki 100. mumun kapanışında, yani 1 gün 1 saat sonra kapanır.</li>
+<li>Zarar durdurma yoktur. 100 mum dolana kadar zarar büyüyebilir.</li>
 <li>Kaldıraç zararı da büyütür. 20x’te fiyatın yaklaşık %4,4 ters gitmesi koyduğun parayı bitirir.</li>
-<li>Girişte ve çıkışta %0,055 komisyon sayılır. Kayma sayılmaz, gerçek sonuç biraz daha kötü olur.</li>
+<li>Girişte ve çıkışta %0,055 komisyon sayılır. Limit emirle Bybit komisyonu %0,02’dir, o zaman sonuç biraz daha iyi olur. Kayma sayılmaz.</li>
 <li>TradingView’de denersen grafiği normal muma al. Heikin Ashi grafiğinde görünen kâr gerçek fiyat değildir.</li>
 </ul></details></section>
 <footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>

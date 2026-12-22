@@ -5,7 +5,7 @@ const RIGHT = 58, TOP = 14, AXIS = 24, LINE_BARS = 30, LABELS = 118;
 const UP = "#22c985", DOWN = "#ef6868", GRID = "#23262c", PIVOT = "#e8965a";
 const LINES = [["entry", "GİRİŞ", "#1b8f62"], ["level", "KIRILIM", "#3f7fe0"], ["target", "HEDEF", "#8a63e8"]];
 
-/** The last candles with the pivots of the rule and the three lines of the last entered trade. Only numbers and our own words go into the markup. */
+/** The last candles with the pivots of the rule and the lines of the waiting order, the open or the last trade. Only numbers and our own words go into the markup. */
 export function drawChart(svg, { bars, forming, ashi, trade, open }) {
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !bars.length) return;
@@ -15,7 +15,7 @@ export function drawChart(svg, { bars, forming, ashi, trade, open }) {
   const plot = W - RIGHT, room = drawn ? plot - LABELS : plot, n = Math.min(all.length, Math.max(20, Math.floor(room / 7)));
   const first = all.length - n, list = all.slice(first), shape = (b) => (ashi ? b.ha : b), bw = room / n, price = list.at(-1).c;
   const from = drawn ? Math.max(0, list.findIndex((b) => b.t >= trade.time)) : 0;
-  let lines = drawn ? LINES.map(([key, name, colour]) => ({ name, colour, value: trade[key] })) : [];
+  let lines = drawn ? LINES.filter(([key]) => key !== "level" || Math.abs(trade.level / trade.entry - 1) > 1e-4).map(([key, name, colour]) => ({ name, colour, value: trade[key] })) : [];
   let lo = Math.min(...list.map((b) => shape(b).l), price), hi = Math.max(...list.map((b) => shape(b).h), price);
   const span = hi - lo || 1;
   // A line far away would squeeze the candles flat.
