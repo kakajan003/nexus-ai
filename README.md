@@ -41,6 +41,12 @@ https://kakajan003.github.io/nexus-ai/dusus/
 
 12 coin için kısa süreli bir trade kuralı. NEXUS’un kararına karışmaz. Fiyat 15 dakikada %3 ya da daha çok düşerse LONG der, 60 dakika sonra kapattırır. Hedef ve stop yoktur. Sinyale 5 dakika içinde girilir, bu yüzden sayfa açık ve sesli olmalıdır. **100 işlemin yaklaşık 38 tanesi zararla bitti ve büyük çöküşte coinler birlikte kaybeder,** ayrıntısı sayfanın kendisinde yazar.
 
+## Beşinci sayfa: En Dip
+
+https://kakajan003.github.io/nexus-ai/dip/
+
+23 coin için 5 dakikalık bir trade kuralı. NEXUS’un kararına karışmaz. Fiyat en az %8 düşüp yeni dip yaparken satış gücü azalıyorsa, ilk yeşil mumda LONG der. Giriş, satış yeri ve stop ekranda yazar. En geç 8 saat 20 dakika sonra kapattırır. Sinyale 10 dakika içinde girilir, bu yüzden sayfa açık ve sesli olmalıdır. **Kazançlar küçüktür, bir stop yaklaşık 8 kazancı siler. “En dip” kesin değildir: işlemlerin yarısına yakınında fiyat biraz daha düştü,** ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
