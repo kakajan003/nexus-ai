@@ -75,7 +75,7 @@ describe("direction page", { concurrency: 3 }, () => {
     await s.page.locator("#btc").click({ position: { x: 60, y: 90 } });
     assert.match(await read(s, "tip"), /^\d+ Eki \d\d:00: USDT\.D %\d,\d{3}, ortalaması %\d,\d{3}\. BTC [\d.]+, ortalaması [\d.]+\. ETH 2\.\d{3},\d, (LONG|SHORT) açık\.$/);
     assert.deepEqual(await Promise.all(["share", "btc"].map((id) => s.page.locator(`#${id} .touch`).count())), [1, 1]);
-    assert.match(await read(s, "risk"), /^Geçmiş sonuç kazanç sözü değildir\. 2024’ten beri 100 işlemin 81 tanesi küçük zararla bitti, üst üste 20 zarar da oldu\. Para yolda %39 eridi, 2020–2023 yıllarında %73\. En iyi 3 işlem olmasa 5\.943\s\$ yerine 1\.588\s\$ kalırdı\.$/);
+    assert.match(await read(s, "risk"), /^Geçmiş sonuç kazanç sözü değildir\. Ana yönde 2024’ten beri 100 işlemin 81 tanesi küçük zararla bitti, üst üste 20 zarar da oldu\. Para yolda %39 eridi, 2020–2023 yıllarında %73\. En iyi 3 işlem olmasa 5\.943\s\$ yerine 1\.588\s\$ kalırdı\.$/);
     assert.match(await read(s, "sides"), /LONG288%16 kazandı\+7,89 \$−0,90 \$2\.731\s\$SHORT287%22 kazandı\+4,06 \$−0,75 \$2\.176\s\$İkisi575%19 kazandı\+5,68 \$−0,83 \$5\.943\s\$$/);
     assert.match(await read(s, "honest"), /2024 sonrası da görülerek seçildi.* 678 dolara düşürdü\.$/);
     assert.match(await read(s, "goals"), /%5 hedefle 1000 dolar 3\.669, %10 hedefle 5\.703, %20 hedefle 3\.419 dolar oldu\. Hedefsiz 5\.943\.$/);

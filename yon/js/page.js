@@ -8,12 +8,14 @@ import { duration, price, signed, usd, when } from "../../trend/js/words.js";
 import { at, drawLines } from "../../usdtd/js/chart.js";
 import { share, supplyNote } from "../../usdtd/js/words.js";
 import { LISTED_MS, Market } from "./market.js";
+import { LISTED_MS as RECENT_MS, QUICK, Quick } from "./quick.js";
+import * as short from "./quickwords.js";
 import { RULE, netOf, tradesOf } from "./rule.js";
 import { NAME, isNew, missing, needles, rows, toneOf, verdict } from "./words.js";
 
-const POLL_MS = 10000, STALE_MS = 60000, DAY_MS = 86400000, CHART = 180, STAKE = 100, CAPITAL = 1000;
+const POLL_MS = 10000, STALE_MS = 60000, DAY_MS = 86400000, CHART = 180, STAKE = 100, CAPITAL = 1000, ENDED_MS = 600000;
 const LINES = [["share", "share", (v) => pct(v * 100, 2)], ["btc", "btc", (v) => num(v)]];
-const live = { market: null, offset: 0, clockKnown: false, busy: false, touched: null };
+const live = { market: null, quick: null, offset: 0, clockKnown: false, busy: false, reading: false, touched: null };
 const now = () => Date.now() + live.offset, ready = () => live.market?.heardAt != null, stale = () => ready() && now() - live.market.heardAt > STALE_MS;
 const json = async (file) => { const r = await fetch(file, { cache: "no-cache" }); if (!r.ok) throw new Error(`${file} is missing`); return r.json(); };
 
@@ -24,26 +26,48 @@ async function pull() {
     if (!live.market) {
       const { from, supply } = (await json("../usdtd/arz.json")).at(-1);
       live.market = new Market(supply, { candles });
+      live.quick = new Quick(live.market);
       text($("supply"), supplyNote(Date.parse(from)));
     }
     if (!live.clockKnown) { live.offset = await clockOffset(); live.clockKnown = true; }
     // After a day asleep a new start is simpler than catching up.
     if (live.market.next && now() - live.market.next > DAY_MS) { location.reload(); return; }
-    let more = true;
-    while (more) {
-      if (!ready() || now() - live.market.heardAt >= POLL_MS - 1000) { await live.market.update(now()); announce(); }
-      render();
-      more = await live.market.past(now());
-    }
+    await live.market.update(now());
+    live.quick.advance();
+    history();
   } catch { /* The status line tells the age of the data. */ } finally {
     live.busy = false;
     render();
   }
 }
 
+/** The days before, beside the live prices so that these never wait. Whatever fails is asked for again after the next prices. */
+async function history() {
+  if (live.reading) return;
+  live.reading = true;
+  try {
+    for (let more = true; more;) {
+      const days = live.quick.load(now());
+      live.market.hurry(now());
+      await days;
+      more = await live.market.past(now());
+    }
+    await live.quick.load(now());
+  } catch { /* Asked for again. */ } finally {
+    live.reading = false;
+    render();
+  }
+}
+
+/** Every sound is played once, so asking each second is enough. */
 function announce() {
   const last = live.market.turns.at(-1);
-  if ($("sound").checked && last && isNew(last, now())) beep(`turn${last.time}`, 4);
+  if (!$("sound").checked) return;
+  if (last && isNew(last, now())) beep(`turn${last.time}`, 4);
+  if (!live.quick.state) return;
+  const { open, over } = short.current(live.quick, now());
+  if (open && short.isFresh(open, now())) beep(`short${open.time}`, 2);
+  if (over && now() - (over.exitTime ?? now()) < ENDED_MS) beep(`end${over.time}`, 1);
 }
 
 function renderNow() {
@@ -58,10 +82,44 @@ function renderNow() {
   text($("missing"), missing(live.market));
 }
 
+function renderQuick() {
+  const { quick, market } = live, old = stale(), loaded = quick.state !== null;
+  show($("quick"), true);
+  if (!loaded) return;
+  const { word, tone: colour, why } = old ? { word: "VERİ ESKİ", tone: "amb", why: "Bağlantı gelene kadar bu sayfaya göre işlem yapma." } : short.verdict(quick, now()), facts = short.rows(quick, market.live.price, now());
+  text($("quick-word"), word);
+  tone($("quick-word"), `word ${colour}`);
+  text($("quick-why"), why);
+  show($("quick-rows"), !old && facts.length > 0);
+  draw($("quick-rows"), facts, pairs);
+  text($("quick-move"), old ? "" : short.movement(quick));
+  const recent = quick.state.trades.filter((t) => t.exitTime >= now() - RECENT_MS).reverse();
+  show($("quick-recent"), true);
+  text($("quick-recent-name"), recent.length ? `Son 3 günde biten kısa işlemler (${recent.length})` : "Son 3 günde biten kısa işlem yok");
+  draw($("quick-trades"), recent, (l) => (l.length ? [quickTable(l.map((t) => ({ ...t, net: netOf(t, t.exit) })))] : []));
+}
+
+const quickTable = (list) => table(["Giriş", "Fiyat", "Net"], list.map((t) => [cell(NAME[t.side], toneOf(t.side), when(t.time)), cell(`${price(t.entry)} → ${price(t.exit)}`, "", short.ending(t)), cell(signed(t.net), t.net < 0 ? "dn" : "up")]));
+
+function renderQuickTest({ before, after, years, limits, last }) {
+  const dollars = (x) => `${num(x)}\u00a0$`, colour = (x) => (x < CAPITAL ? "dn" : "up"), [year, , worth] = years.at(-1);
+  text($("quick-weak"), `Zayıf yanı: ${year} yılında 1000 dolar yalnızca ${num(worth)} dolar oldu. 2024’ten beri 100 işlemin ${num(100 - after.wins)} tanesi zararla bitti, üst üste ${num(after.run)} zarar da oldu.`);
+  show($("quick-weak"), true);
+  $("quick-rules").replaceChildren(...[...short.rules,
+    `Sinyal ${num(QUICK.lateMs / 60000)} dakika geçerlidir. Geç girmek kazancı azaltır: hemen girince 1000 dolar ${num(after.worth)}, 15 dakika geç girince ${num(after.late[15])}, 30 dakika geç girince ${num(after.late[30])} dolar oldu.`,
+    `Fiyat kayması sayılmaz. Her işlemde %0,1 kayma olsaydı 1000 dolar ${num(after.slip)} dolar olurdu.`,
+    "Kural çok sayıda deneme arasından seçildi, bu yüzden gelecek daha zayıf olabilir.",
+  ].map((line) => el("li", "", line)));
+  text($("quick-note"), `2024’ten beri ${num(after.trades)} işlem oldu (ayda yaklaşık ${num(after.trades / after.months)}). Her 100 dolarlık işlemde ortalama kazanç ${usd(after.gain)}, ortalama zarar ${usd(after.loss)}. 1000 dolar ${num(after.worth)} dolar oldu, para yolda en çok ${pct(after.fall)} eridi (2020–2023 yıllarında ${pct(before.fall)}). Kaldıraçsız, komisyon ve fonlama içinde. Aşağıda her yıla 1000 dolarla başlanır.`);
+  $("quick-years").replaceChildren(table(["Yıl", "İşlem", "1000 dolar"], years.map(([y, n, x]) => [cell(String(y)), cell(num(n)), cell(dollars(x), colour(x))])));
+  $("quick-limits").replaceChildren(table(["En fazla", "2020–2023", "2024’ten beri"], limits.map(([h, a, b]) => [cell(h < 1 ? `${num(h * 60)} dakika` : `${num(h)} saat`), cell(dollars(a), colour(a)), cell(dollars(b), colour(b))])));
+  $("quick-last").replaceChildren(quickTable(last.map(([side, time, entry, exitTime, exit, net, reason]) => ({ side, time, entry, exitTime, exit, net: net / 100, reason })).reverse()));
+}
+
 /** The last 30 days in 4-hour candles and this moment. The side is the one at the end of a candle, and unknown before the first turn that was found. */
 function points() {
-  const { blocks, turns, live: open, means } = live.market, sideAt = (t) => turns.findLast((x) => x.time <= t)?.side ?? (turns.length ? -turns[0].side : live.market.side);
-  return [...blocks.slice(-CHART), { t: blocks.at(-1).t + RULE.blockMs, price: open.price, share: open.share, btc: open.btc, means }].map((b) => ({ ...b, side: sideAt(b.t + RULE.blockMs) }));
+  const { market } = live, { blocks, live: open, means } = market;
+  return [...blocks.slice(-CHART), { t: blocks.at(-1).t + RULE.blockMs, price: open.price, share: open.share, btc: open.btc, means }].map((b) => ({ ...b, side: market.sideAt(b.t + RULE.blockMs) }));
 }
 
 function renderChart() {
@@ -90,16 +148,18 @@ function render() {
   text($("stat"), old ? `Bağlantı yok, son veri ${hhmm(live.market.heardAt)}` : loaded ? "OKX bağlı" : "Yükleniyor");
   $("dot").style.background = old ? "var(--dn)" : loaded ? "var(--up)" : "var(--amb)";
   if (!loaded) return;
+  if (!old) announce();
   show($("chart"), true);
   show($("month"), true);
   renderNow();
+  renderQuick();
   renderChart();
   renderListed();
 }
 
 function renderTest({ before, after, years, to, open }) {
   const [last] = years.at(-1), dollars = (x) => `${num(x)}\u00a0$`, colour = (x) => (x < CAPITAL ? "dn" : "up");
-  $("risk").replaceChildren(el("b", "", "Geçmiş sonuç kazanç sözü değildir. "), `2024’ten beri 100 işlemin ${num(100 - after.wins)} tanesi küçük zararla bitti, üst üste ${num(after.run)} zarar da oldu. Para yolda ${pct(after.fall)} eridi, 2020–2023 yıllarında ${pct(before.fall)}. En iyi 3 işlem olmasa ${dollars(after.worth)} yerine ${dollars(after.withoutBest)} kalırdı.`);
+  $("risk").replaceChildren(el("b", "", "Geçmiş sonuç kazanç sözü değildir. "), `Ana yönde 2024’ten beri 100 işlemin ${num(100 - after.wins)} tanesi küçük zararla bitti, üst üste ${num(after.run)} zarar da oldu. Para yolda ${pct(after.fall)} eridi, 2020–2023 yıllarında ${pct(before.fall)}. En iyi 3 işlem olmasa ${dollars(after.worth)} yerine ${dollars(after.withoutBest)} kalırdı.`);
   show($("risk"), true);
   text($("until"), `${last} yılı ${day(to - 1)} gününe kadar, 2020 yılı Nisan’dan başlar.${open ? ` O gün ${NAME[open.side]} açıktı.` : ""}`);
   $("years").replaceChildren(table(["Yıl", "Bu kural", "ETH alıp bekleseydin"], years.map(([y, worth, hold]) => [cell(String(y)), cell(dollars(worth), colour(worth)), cell(dollars(hold), colour(hold))])));
@@ -114,7 +174,7 @@ function renderTest({ before, after, years, to, open }) {
   text($("leverage"), `Kaldıraç tehlikelidir. Bütün parayla 2x açılsaydı 1000 dolar ${num(twice)} dolar olurdu ama para yolda ${pct(twiceFall)}, 2020–2023 yıllarında ${pct(twiceBefore)} erirdi. 5x o yıllarda geriye ${num(five)} dolar bırakırdı.`);
 }
 
-text($("version"), RULE.version);
+text($("version"), `${RULE.version} ve ${QUICK.version}`);
 soundAndScreen("yon");
 for (const [id] of LINES) {
   const touch = (e) => { if (!ready()) return; const list = points(); live.touched = list[at($(id), list, e.clientX - $(id).getBoundingClientRect().left)].t; renderChart(); };
@@ -123,6 +183,7 @@ for (const [id] of LINES) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { live.clockKnown = false; pull(); } });
 json("deneme.json").then(renderTest).then(() => show($("test"), true)).catch(() => {});
+json("kisa.json").then(renderQuickTest).then(() => show($("quick-test"), true)).catch(() => {});
 setInterval(render, 1000);
 setInterval(pull, POLL_MS);
 pull();

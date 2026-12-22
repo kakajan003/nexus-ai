@@ -9,23 +9,27 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M7 18V4M3 8l4-4 4 4' fill='none' stroke='%2322c985' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M15 4v14m-4-4l4 4 4-4' fill='none' stroke='%23ef6868' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../trend/app.css?v=2">
 <link rel="stylesheet" href="../usdtd/app.css?v=1">
+<link rel="stylesheet" href="app.css?v=1">
 <script type="module" src="js/page.js"></script>
 </head>
 <body>
 <nav><div class="w"><h1>ETH Yön<small>USDT.D ve BTC, 5 dakikalık mum</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
 <main class="w">
 <p class="card risk" id="risk" hidden></p>
-<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><dl class="kv" id="rows" hidden></dl></section>
-<section class="card" id="compass" hidden><h2>Yönü kim belirliyor?</h2><div id="needles"></div><p class="gap" id="missing"></p></section>
+<section class="card"><h2>Ana yön</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><dl class="kv" id="rows" hidden></dl></section>
+<section class="card quick" id="quick" hidden><h2>Kısa işlem</h2><p class="weak" id="quick-weak" hidden></p><p class="word mut" id="quick-word">BEKLE</p><p id="quick-why" aria-live="polite">Son günlerin mumları yükleniyor.</p><dl class="kv" id="quick-rows" hidden></dl><p class="mut sm gap" id="quick-move"></p>
+<details class="gap" id="quick-test" hidden><summary>Kısa işlemin kuralı ve denemesi</summary><ul class="plain" id="quick-rules"></ul><h2 class="gap">Yedi yıllık deneme</h2><p class="mut sm" id="quick-note"></p><div id="quick-years"></div><h2 class="gap">Süre ne kadar olmalı?</h2><p class="mut sm">Aynı kural, yalnızca en uzun süre farklı. 1000 dolar ne oldu?</p><div id="quick-limits"></div><h2 class="gap">Denemenin son 10 işlemi</h2><div id="quick-last"></div></details>
+<details id="quick-recent" hidden><summary id="quick-recent-name">Son 3 gün</summary><div id="quick-trades"></div></details></section>
+<section class="card" id="compass" hidden><h2>Ana yönü kim belirliyor?</h2><div id="needles"></div><p class="gap" id="missing"></p></section>
 <section class="card" id="chart" hidden><h2>Son 30 gün</h2><p class="key"><span><i style="background:#9a80f5"></i>Değer</span><span><i style="background:#c8902f"></i>Ortalaması</span><span><i class="band"></i>LONG açık</span><span><i class="band short"></i>SHORT açık</span></p>
 <h3 class="mut sm gap">USDT.D</h3><svg id="share" class="lines" role="img" aria-label="USDT.D ve ortalaması, son 30 gün"></svg><h3 class="mut sm gap">BTC</h3><svg id="btc" class="lines" role="img" aria-label="BTC ve ortalaması, son 30 gün"></svg><p class="tip" id="tip">Grafiğe dokun, o mumun değerlerini gör.</p></section>
-<section class="card"><label class="opt"><span>Sesli uyarı<small>Yön dönünce dört kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Ana yön dönünce dört, kısa işlem sinyalinde iki, kısa işlem bitince bir ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
 <label class="opt gap" id="awake-row"><span>Ekranı açık tut<small>Telefon kilitlenirse sayfa durur ve ses gelmez. Şarja takılıyken kullan.</small></span><input type="checkbox" id="awake"></label></section>
-<section class="card" id="month" hidden><h2>Son 30 günde bitenler</h2><p class="mut sm">Bu kuralla biten işlemler, gerçek OKX mumlarıyla. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç. <span id="loading"></span></p><div id="listed" hidden><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></div></section>
-<section class="card" id="test" hidden><h2>Yedi yıllık deneme</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Açık işlem o günkü fiyatıyla sayılır. Kaldıraçsız, komisyon ve fonlama içinde. Mumlar Binance’ten. <span id="until"></span></p><div id="years"></div>
+<section class="card" id="month" hidden><h2>Ana yönde son 30 günde bitenler</h2><p class="mut sm">Bu kuralla biten işlemler, gerçek OKX mumlarıyla. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç. <span id="loading"></span></p><div id="listed" hidden><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></div></section>
+<section class="card" id="test" hidden><h2>Ana yönün yedi yıllık denemesi</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Açık işlem o günkü fiyatıyla sayılır. Kaldıraçsız, komisyon ve fonlama içinde. Mumlar Binance’ten. <span id="until"></span></p><div id="years"></div>
 <h2 class="gap">2024’ten beri biten işlemler</h2><p class="mut sm">Ortalamalar 100 dolarlık tek işlem içindir.</p><div id="sides"></div><dl class="kv" id="facts"></dl>
 <p class="mut sm gap" id="honest"></p></section>
-<section class="card"><details open><summary>Kural ve riskler</summary><ul class="plain">
+<section class="card"><details open><summary>Ana yönün kuralı ve riskleri</summary><ul class="plain">
 <li>LONG: 5 dakikalık mum kapanırken USDT.D ortalamasının altında ve BTC ortalamasının üstünde olmalı.</li>
 <li>SHORT: USDT.D ortalamasının üstünde ve BTC ortalamasının altında olmalı.</li>
 <li>İkisi anlaşamazsa açık işlem sürer. İkisi birden ters yönü gösterince işlem kapanır ve öbür yönde yenisi açılır.</li>
@@ -38,7 +42,7 @@
 <li id="supply"></li>
 <li>Girişte ve çıkışta %0,055 komisyon sayılır. Kayma sayılmaz. İşlem çok olduğu için kayma kazancı azaltır.</li>
 </ul></details></section>
-<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kurallar <span id="version"></span>.</footer>
 </main>
 </body>
 </html>

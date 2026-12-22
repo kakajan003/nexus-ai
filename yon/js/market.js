@@ -9,10 +9,33 @@ export const LISTED_MS = 30 * 86400000;
 
 export class Market {
   constructor(supply, source) {
-    Object.assign(this, { supply, source, coins: Object.keys(supply).filter((c) => c !== "USDT"), blocks: [], means: null, side: null, turns: [], pending: [], next: null, live: null, heardAt: null });
+    Object.assign(this, { supply, source, coins: Object.keys(supply).filter((c) => c !== "USDT"), blocks: [], means: null, side: null, turns: [], pending: [], closes: [], kept: [], start: null, next: null, live: null, heardAt: null });
   }
 
   read(bar, ms, from, to, now) { return Promise.all(this.coins.map((coin) => this.source.candles(coin, bar, ms, from, to, now))); }
+
+  /** Finished 5-minute candles of every coin, never asked for twice unless a request failed. */
+  async bars(from, to, now) {
+    const kept = this.keeps(from, to) ?? this.ask(from, to, now);
+    return (await kept.lists).map((list) => list.slice((from - kept.from) / barMs, (to - kept.from) / barMs));
+  }
+  keeps(from, to) { return this.kept.find((k) => k.from <= from && to <= k.to); }
+  ask(from, to, now) {
+    const kept = { from, to, lists: this.read("5m", barMs, from, to, now) };
+    this.kept.push(kept);
+    kept.lists.catch(() => { this.kept = this.kept.filter((k) => k !== kept); });
+    return kept;
+  }
+
+  /** Asks for the candles of the list before they are needed, neighbouring spans in one request. OKX counts old candles apart from new ones, so both can come at the same time. */
+  hurry(now) {
+    for (let k = this.pending.length - 1; k >= 0 && this.pending[k].to > now - LISTED_MS; k--) {
+      const { from, to } = this.pending[k];
+      if (this.keeps(from, to)) continue;
+      k = this.pending.findIndex((p) => to - p.from <= FULL * blockMs);
+      this.ask(this.pending[k].from, to, now);
+    }
+  }
   pick(lists, i, key) { return Object.fromEntries(this.coins.map((coin, k) => [coin, lists[k][i][key]])); }
 
   add(t, prices) {
@@ -39,8 +62,23 @@ export class Market {
       side = certain;
       if (side !== null && span.to - span.from >= FULL * blockMs) span = null;
     }
-    Object.assign(this, { side, next: to });
+    Object.assign(this, { side, start: to, next: to });
   }
+
+  /** ETH and USDT.D at the end of one 5-minute candle, for the short trades. */
+  closeOf(lists, i) {
+    const { t, h, l, c } = lists[this.coins.indexOf("ETH")][i];
+    return { t, h, l, c, share: shareOf(this.pick(lists, i, "c"), this.supply) };
+  }
+
+  /** Every turn after this moment has been found. */
+  get known() { return this.pending.at(-1)?.to ?? 0; }
+
+  /** The side at a moment that is `known`. Before the first turn that was found it was the other one. */
+  sideAt(time) { return this.turns.findLast((x) => x.time <= time)?.side ?? (this.turns.length ? -this.turns[0].side : this.side); }
+
+  /** The side if the open candle closed at this moment. */
+  closing() { return sideAfter(this.side, this.live.share, this.live.btc, this.means); }
 
   /** The side after every close of a span: what turned it, and where it ended. */
   walk(lists, from, count, side) {
@@ -58,7 +96,7 @@ export class Market {
   async past(now) {
     const span = this.pending.at(-1);
     if (!span) return false;
-    const lists = await this.read("5m", barMs, span.from, span.to, now), { turns, side } = this.walk(lists, span.from, (span.to - span.from) / barMs, span.side);
+    const lists = await this.bars(span.from, span.to, now), { turns, side } = this.walk(lists, span.from, (span.to - span.from) / barMs, span.side);
     this.pending.pop();
     this.side ??= side;
     this.turns.unshift(...turns);
@@ -76,11 +114,13 @@ export class Market {
     const from = this.next, lists = await this.read("5m", barMs, from, now - now % barMs + barMs, now), closed = Math.min(...lists.map((list) => { const open = list.findIndex((c) => !c.closed); return open < 0 ? list.length : open; }));
     const { turns, side } = this.walk(lists, from, closed, this.side);
     this.turns.push(...turns);
+    for (let i = 0; i < closed; i++) this.closes.push(this.closeOf(lists, i));
     Object.assign(this, { side, next: from + closed * barMs });
     // For a moment after a close the new candle does not exist yet; until then the last price stands.
     const prices = Object.fromEntries(this.coins.map((coin, k) => [coin, lists[k].at(-1)?.c ?? this.live?.prices[coin] ?? null]));
     if (Object.values(prices).includes(null)) throw new Error("No price yet");
-    this.live = { t: this.next, prices, price: prices.ETH, share: shareOf(prices, this.supply), btc: prices.BTC };
+    const eth = lists[this.coins.indexOf("ETH")].at(-1), begun = eth?.t === this.next;
+    this.live = { t: this.next, prices, price: prices.ETH, h: begun ? eth.h : prices.ETH, l: begun ? eth.l : prices.ETH, share: shareOf(prices, this.supply), btc: prices.BTC };
     this.heardAt = now;
   }
 }

@@ -59,6 +59,8 @@ https://kakajan003.github.io/nexus-ai/yon/
 
 ETH için LONG ve SHORT veren bir trade kuralı. NEXUS’un kararına karışmaz. Her 5 dakikalık mum kapanınca USDT.D ve BTC’ye bakar. USDT.D ortalamasının altında ve BTC ortalamasının üstündeyse LONG, ikisi de tersiyse SHORT der. Anlaşamazlarsa açık işlem sürer. Yön dönünce ses çalar, sayfanın açık olması gerekir. Sinyal 4 saat geçerlidir. **100 işlemin yaklaşık 81 tanesi küçük zararla biter, kazancı birkaç büyük hareket getirir,** ayrıntısı sayfanın kendisinde yazar.
 
+Aynı sayfada **Kısa işlem** bölümü de var. USDT.D 1 saat içinde normalin 4,5 katından çok hareket edince ve ana yön de aynı tarafı gösterince sinyal gelir. Hedef %5, stop %2, en uzun süre 12 saattir. Ayda yaklaşık 5 işlem olur. **2026’da az kazandırdı,** ayrıntısı bölümün içinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
