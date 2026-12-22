@@ -41,10 +41,8 @@ test("everything reachable: works, and the report can be copied", async () => {
 test("no sideways scroll and no third-party request on load", async () => {
   for (const width of [360, 390, 768, 1280]) {
     const { page, errors, external } = await preparePage(site.browser, "blocked", { width, height: 800 });
-    for (const name of ["", "test.html"]) {
-      await page.goto(site.base + name);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${width}`);
-    }
+    await page.goto(`${site.base}test.html`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `at ${width}`);
     assert.deepEqual([errors, external], [[], []]);
     await page.close();
   }

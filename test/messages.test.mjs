@@ -58,4 +58,6 @@ test("the pages allow exactly the hosts in config.js, and versions agree", () =>
     assert.doesNotMatch(read(page), /<script(?![^>]*src=)|\son\w+=|(?:src|href)="(?:https?:)?\/\//);
   }
   assert.equal(JSON.parse(read("version.json")).version, SITE_VERSION);
+  // A new address per version: a phone never pairs the new page with the old styles.
+  for (const page of ["index.html", "test.html"]) assert.ok(read(page).includes(`href="css/app.css?v=${SITE_VERSION}"`), page);
 });

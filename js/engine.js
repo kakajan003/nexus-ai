@@ -20,8 +20,11 @@ function lowest(candles, from, to) {
   return x;
 }
 
-/** Closed 5-minute candles of one coin, oldest first. Unknown values are NaN, which fails every comparison. */
-export function computeSeries(candles) {
+/**
+ * Closed 5-minute candles of one coin, oldest first. Unknown values are NaN, which fails every comparison.
+ * Window values are computed only from index `from` on, because the medians are too slow to repeat live.
+ */
+export function computeSeries(candles, from = 0) {
   const n = candles.length;
   const make = () => new Float64Array(n).fill(NaN);
   const s = {
@@ -49,6 +52,7 @@ export function computeSeries(candles) {
     s.vwap[i] = pv / vol;
     s.z[i] = (c - s.vwap[i]) / s.atr[i];
     s.vola[i] = s.atr[i] / c;
+    if (i < from) continue;
 
     if (i >= R.bollWindow - 1) {
       let sum = 0, squares = 0;
@@ -103,9 +107,15 @@ export function evaluateAt(series, i) {
     return { ...base, side: null, level: null, atrPrev: null, ext: null, net: null, run: null, conditions: null, valid: false };
   }
 
-  const level = push > 0 ? levelUp : levelDn;
+  const m = measure(series, i, push, values, votes);
+  return { ...base, ...m, side: push > 0 ? "SHORT" : "LONG", valid: Object.values(m.conditions).every(Boolean) };
+}
+
+function measure(series, i, push, values, votes) {
+  const { candles } = series;
+  const level = push > 0 ? values.levelUp : values.levelDn;
   const atrPrev = series.atr[i - 1];
-  const ext = push * (c - level) / atrPrev;
+  const ext = push * (candles[i].c - level) / atrPrev;
   let net = 0;
   for (const key in votes) net -= push * votes[key];
   let run = 0;
@@ -114,18 +124,21 @@ export function evaluateAt(series, i) {
   }
   const conditions = {
     ext: ext >= R.minExt,
-    volRatio: volRatio < R.maxVolRatio,
+    volRatio: values.volRatio < R.maxVolRatio,
     net: net >= R.minNet,
     run: run >= R.minRun,
   };
-  return {
-    ...base, side: push > 0 ? "SHORT" : "LONG", level, atrPrev, ext, net, run, conditions,
-    valid: Object.values(conditions).every(Boolean),
-  };
+  return { level, atrPrev, ext, net, run, conditions };
+}
+
+/** The same numbers for a level that is not broken yet. For display only: it never carries `valid`. */
+export function measureToward(series, i, push) {
+  const { values, votes } = evaluateAt(series, i);
+  return { push, values, votes, ...measure(series, i, push, values, votes) };
 }
 
 export function evaluateLast(candles) {
-  return candles.length ? evaluateAt(computeSeries(candles), candles.length - 1) : null;
+  return candles.length ? evaluateAt(computeSeries(candles, candles.length - 1), candles.length - 1) : null;
 }
 
 export function evaluateProvisional(closedCandles, formingCandle) {

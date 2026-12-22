@@ -4,7 +4,6 @@ const limit = (promise, ms = 5000) => Promise.race([
 const wait = (request) => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
-  request.onblocked = () => reject(new Error("kilitli"));
 });
 
 async function attempt(work) {
@@ -26,7 +25,8 @@ export const checkStorage = () => attempt(async () => {
   } finally {
     db.close();
   }
-  await wait(indexedDB.deleteDatabase("nexus-test"));
+  // Not awaited: iPhone may delay the deletion although writing and reading worked.
+  indexedDB.deleteDatabase("nexus-test");
   return "yazıldı ve okundu";
 });
 
