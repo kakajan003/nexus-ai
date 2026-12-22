@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>USDT.D ile ETH</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M3 5c6 0 7 11 16 11M3 13c6 0 9-6 16-7' fill='none' stroke='%239a80f5' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../trend/app.css?v=2">
+<link rel="stylesheet" href="app.css?v=1">
+<script type="module" src="js/page.js"></script>
+</head>
+<body>
+<nav><div class="w"><h1>USDT.D ile ETH<small>4 saatlik mum, yalnızca LONG</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
+<main class="w">
+<p class="card risk" id="risk" hidden></p>
+<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><p class="gap" id="preview" hidden></p><dl class="kv" id="rows" hidden></dl><p class="mut sm gap" id="hours"></p></section>
+<section class="card" id="chart" hidden><h2>USDT.D, son 30 gün</h2><p class="key"><span><i style="background:#9a80f5"></i>USDT.D</span><span><i style="background:#c8902f"></i>Ortalaması</span><span><i class="band"></i>LONG açık</span></p><svg id="cv" role="img" aria-label="USDT.D ve ortalaması, son 30 gün"></svg><p class="tip" id="tip">Grafiğe dokun, o mumun değerlerini gör.</p>
+<p class="mut sm gap">USDT.D, piyasadaki paranın ne kadarının USDT’de beklediğini gösterir. Düşerse para coinlere giriyor demektir.</p></section>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde dört, LONG bitince iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<label class="opt gap" id="awake-row"><span>Ekranı açık tut<small>Telefon kilitlenirse sayfa durur ve ses gelmez. Şarja takılıyken kullan.</small></span><input type="checkbox" id="awake"></label></section>
+<section class="card" id="month" hidden><h2>Son 90 gün</h2><p class="mut sm">Bu kuralla biten işlemler, gerçek OKX mumlarıyla. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç.</p><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></section>
+<section class="card" id="test" hidden><h2>Yedi yıllık deneme</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Kaldıraçsız, komisyon ve fonlama içinde. Mumlar Binance’ten. <span id="until"></span></p><div id="years"></div>
+<p class="mut sm gap">Kural 2020–2023 yıllarına bakılarak seçildi. 2024 ve sonrasına seçimden sonra bakıldı, güvenilecek yıllar onlardır. Aşağıdaki sayılar yalnızca 2024’ten beridir. Ortalamalar 100 dolarlık tek işlem içindir.</p><dl class="kv" id="facts"></dl></section>
+<section class="card"><details open><summary>Kural ve riskler</summary><ul class="plain">
+<li>LONG: 4 saatlik mum, USDT.D son 100 mumun ortalamasının (EMA 100) altındayken kapanır.</li>
+<li>Çıkış: 4 saatlik mum, USDT.D ortalamasının üstündeyken kapanır. Hedef yoktur, yükseliş bitene kadar beklenir.</li>
+<li>SHORT yoktur. Denendi, 2020–2023 yıllarında zarar etti.</li>
+<li id="late"></li>
+<li id="stop"></li>
+<li id="held"></li>
+<li id="leverage"></li>
+<li id="supply"></li>
+<li>Yaklaşık LONG ve çıkış yeri ETH fiyatıdır. Bütün coinler ETH ile aynı oranda hareket ederse geçerlidir. Kararı USDT.D verir.</li>
+<li>Girişte ve çıkışta %0,055 komisyon sayılır. Kayma sayılmaz.</li>
+</ul></details></section>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+</main>
+</body>
+</html>

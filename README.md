@@ -47,6 +47,12 @@ https://kakajan003.github.io/nexus-ai/dip/
 
 23 coin için 5 dakikalık bir trade kuralı. NEXUS’un kararına karışmaz. Fiyat yeni dip yaparken satış gücü azalıyorsa, ilk yeşil mumda LONG der. Bunun için fiyat en az %8 düşmüş olmalıdır. Dip bir likidasyon bölgesiyse, yani açık pozisyon son 1 saatte en az %2 azalmışsa, %4 düşüş yeter. Açık pozisyonu Binance’ten okur. Okuyamazsa bunu yazar ve yalnızca %8 düşüşlere bakar. Giriş, satış yeri ve stop ekranda yazar. En geç 8 saat 20 dakika sonra kapattırır. Sinyale 10 dakika içinde girilir, bu yüzden sayfa açık ve sesli olmalıdır. **Kazançlar küçüktür, bir stop yaklaşık 7 kazancı siler. “En dip” kesin değildir: işlemlerin yarısından çoğunda fiyat biraz daha düştü,** ayrıntısı sayfanın kendisinde yazar.
 
+## Altıncı sayfa: USDT.D ile ETH
+
+https://kakajan003.github.io/nexus-ai/usdtd/
+
+ETH için 4 saatlik bir trade kuralı, yalnızca LONG. NEXUS’un kararına karışmaz. USDT.D (piyasadaki paranın USDT’de bekleyen kısmı) kendi ortalamasının altına inince LONG der, üstüne çıkınca kapattırır. Karar günde altı kez değişebilir: 01:00, 05:00, 09:00, 13:00, 17:00 ve 21:00. Sinyal 1 gün geçerlidir, sayfayı açık tutmak gerekmez. **100 işlemin yaklaşık 76 tanesi küçük zararla biter, kazancı birkaç büyük yükseliş getirir,** ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
