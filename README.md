@@ -29,6 +29,12 @@ https://kakajan003.github.io/nexus-ai/iki-mum/
 
 ETH için 15 dakikalık ayrı bir kural. NEXUS’un kararına karışmaz. Sinyal gelince fiyatın kırılım seviyesine dönmesini bekler, orada girer. İşlem hedefe değince kapanır, değmezse 100 mum (1 gün 1 saat) sonra kapanır. Zarar durdurma yoktur. Para, kaldıraç (x) ve canlı Bybit fonlaması ile hesap yapar. **İki yıllık denemede para kazandırmadı (1000 dolar 988 oldu),** ayrıntısı sayfanın kendisinde yazar.
 
+## Üçüncü sayfa: Trend Takibi
+
+https://kakajan003.github.io/nexus-ai/trend/
+
+12 coin için ayrı bir trade kuralı. NEXUS’un kararına karışmaz. 5 dakikalık mum son 5 günün en yüksek fiyatını geçince LONG, en düşük fiyatını kırınca SHORT der. Hedef yoktur, trend dönünce çıkar. Sinyal 4 saat geçerlidir. **İşlemlerin yarısı 3,6 günden uzun sürer ve 100 işlemin yaklaşık 63 tanesi zararla biter. 2025 yılı zararlıydı,** yılların hepsi sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
