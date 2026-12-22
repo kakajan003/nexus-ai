@@ -5,7 +5,7 @@ import { candles, clockOffset } from "../../trend/js/feed.js";
 import { cell, draw, pairs, table } from "../../trend/js/parts.js";
 import { soundAndScreen } from "../../trend/js/switches.js";
 import { duration, price, signed, usd, when } from "../../trend/js/words.js";
-import { at, drawShare } from "./chart.js";
+import { at, drawLines } from "./chart.js";
 import { Market } from "./market.js";
 import { RULE, netOf } from "./rule.js";
 import { ended, isNew, preview, rows, share, supplyNote, verdict } from "./words.js";
@@ -55,13 +55,13 @@ function renderNow() {
 /** The last 30 days and the open candle. A candle counts as LONG when a trade was open while it formed. */
 function points() {
   const { bars, state: { position, trades }, live: open, mean } = live.market, list = [...trades, ...(position ? [position] : [])];
-  return [...bars.slice(-CHART), { t: open.t, price: open.price, share: open.share, mean }].map((b) => ({ ...b, on: list.some((x) => b.t >= x.time && !(b.t >= x.exitTime)) }));
+  return [...bars.slice(-CHART), { t: open.t, price: open.price, share: open.share, mean }].map((b) => ({ ...b, value: b.share, side: list.some((x) => b.t >= x.time && !(b.t >= x.exitTime)) ? 1 : 0 }));
 }
 
 function renderChart() {
   const list = points(), i = live.touched === null ? null : list.findIndex((p) => p.t === live.touched), p = i === null || i < 0 ? null : list[i];
-  put($("cv"), "drawn", JSON.stringify([$("cv").clientWidth, list, p?.t]), () => drawShare($("cv"), list, p ? i : null));
-  if (p) text($("tip"), `${when(p.t + RULE.barMs)}: USDT.D ${share(p.share)}, ortalaması ${share(p.mean)}, ETH ${price(p.price)}${p.on ? ", LONG açık" : ""}.`);
+  put($("cv"), "drawn", JSON.stringify([$("cv").clientWidth, list, p?.t]), () => drawLines($("cv"), list, (v) => pct(v * 100, 2), p ? i : null));
+  if (p) text($("tip"), `${when(p.t + RULE.barMs)}: USDT.D ${share(p.share)}, ortalaması ${share(p.mean)}, ETH ${price(p.price)}${p.side ? ", LONG açık" : ""}.`);
 }
 
 function renderListed() {
