@@ -54,7 +54,7 @@ function renderNow() {
   show($("rows"), !old);
   draw($("rows"), rows(live.market), pairs);
   show($("compass"), !old);
-  draw($("needles"), needles(live.market), (list) => [table(["", "Şimdi", "Ortalaması", "Yön"], list.map(([name, value, mean, { word: says, tone: hue }]) => [cell(name), cell(value), cell(mean), cell(says, hue)]))]);
+  draw($("needles"), needles(live.market), (list) => [table(["", "Şimdi", "Ortalaması", "ETH için"], list.map(([name, value, mean, { word: says, tone: hue }]) => [cell(name), cell(value), cell(mean), cell(says, hue)]))]);
   text($("missing"), missing(live.market));
 }
 
