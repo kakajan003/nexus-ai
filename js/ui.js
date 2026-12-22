@@ -1,12 +1,13 @@
-import { stopLight, liveRecord } from "./book.js";
+import { stopLight, liveRecord, witnessed } from "./book.js";
 import { candleText, drawCandles, sparkline } from "./chart.js";
 import { exportFile, importFile } from "./backup.js";
-import { CANDLE_MS, COINS, ENOUGH, HORIZONS, LIVE, LIVE_FEEDS, MAIN_HORIZON, OCTO, PAYOUT, RULE_VERSION, SILENT_VERSION, SITE_VERSION, SOCKETS, TRIAL } from "./config.js";
+import { CANDLE_MS, COINS, DET, ENOUGH, HORIZONS, LISTENERS, LIVE, LIVE_FEEDS, MAIN_HORIZON, OCTO, PAYOUT, RULE_VERSION, SILENT_VERSION, SITE_VERSION, SOCKETS, TRIAL } from "./config.js";
 import { Core } from "./core.js";
 import { $, colour, el, html, put, segment, show, text, tone } from "./dom.js";
 import { breakEven } from "./engine.js";
 import { NAMES, hhmm, longDay, money, num, pct } from "./format.js";
 import { buildKarne, renderKarne } from "./karne.js";
+import { GROUPS, detectorLine, pushSummary } from "./push-texts.js";
 import { LABELS } from "./signals.js";
 import { beep, unlockSound } from "./sound.js";
 import { openStore } from "./store.js";
@@ -73,6 +74,7 @@ function openMexc() {
 
 function buildSettings() {
   const say = (message) => { $("smsg").textContent = message; };
+  $("listen").addEventListener("change", (e) => { core.change({ listen: e.target.checked }); render(); });
   const sound = $("sound");
   sound.checked = core.settings.sound;
   sound.addEventListener("change", () => {
@@ -231,7 +233,6 @@ function renderCard(view) {
   }
 }
 
-const laterRow = `<div class="det"><h3>Kim itiyor? <span class="tag">Sıradaki aşama</span></h3><span class="o mut">–</span><p class="sm mut">Büyük cüzdan, likidasyon, açık pozisyon ve sahte emir izleri. Henüz kurulmadı.</p></div>`;
 const tick = (ok) => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="${ok ? "#22c985" : "#92949e"}" stroke-width="2.2" stroke-linecap="round" role="img" aria-label="${ok ? "tuttu" : "tutmadı"}"><path d="${ok ? "m4 11 4 4 8-9" : "M5 10h10"}"/></svg>`;
 const percent = (x) => Math.max(0, Math.min(100, x || 0)).toFixed(0);
 
@@ -246,7 +247,7 @@ function renderAnalysis(view) {
   const a = analysis(view), quiet = ["LOADING", "STALE"].includes(view.state);
   const rows = a ? a.rows.map((r) => `<div class="det"><h3>${r.name}</h3><span class="o" style="color:${r.out === "GÜÇLÜ" ? "var(--vio)" : colour(r.out)}">${r.out}</span><p class="sm mut">${r.text}</p><div class="bar"><i style="width:${percent(r.fill)}%"></i><u style="left:${r.mark.toFixed(1)}%"></u></div></div>`).join("")
     : `<p>${view.state === "LOADING" ? "Geçmiş mumlar yükleniyor." : "Veri eski, analiz durdu."}</p>`;
-  html($("dets"), `<p class="grp">Karar verenler, geçmişte ölçüldü. Beyaz çizgi gereken eşik.</p>${rows}<p class="grp gap">Dinleyenler, sinyali etkilemez.</p>${quiet ? "" : silentRow(view)}${laterRow}`);
+  html($("dets"), `<p class="grp">Karar verenler, geçmişte ölçüldü. Beyaz çizgi gereken eşik.</p>${rows}<p class="grp gap">Dinleyenler, sinyali etkilemez.</p>${quiet ? "" : silentRow(view)}`);
   const checks = a?.checks ?? [], met = checks.filter(([, ok]) => ok).length;
   const streak = pastTest?.horizons[view.horizon].longestLosingStreak;
   html($("cons"), `<h3>${NAMES[view.coin]} kararı</h3><p class="big${view.dimmed ? " off" : ""}" style="color:${colour(view.word)}">${view.word}</p><p class="mut sm">${a ? `${met}/5 şart tuttu. Hepsi gerekir, çoğunluk yetmez.` : "Şartlar şu an ölçülemiyor."}</p>`
@@ -260,6 +261,20 @@ function renderLight() {
   tone(node, `card note ${light.state}`);
   text(node, light.state === "stop" ? `Son ${TRIAL} canlı sinyalde isabet ${pct(light.rate)}, başabaşın altında. İşlem açma.`
     : `Deneme dönemi ${light.n}/${TRIAL}. Dolana kadar parasız izle.`);
+}
+
+/** "Kim itiyor?": what the listeners say about the five minutes that end now. */
+function renderPush(view) {
+  const { listener } = core, S = view.provisional?.push ?? null, push = S === null ? 0 : S < 0 ? -1 : 1;
+  $("listen").checked = core.settings.listen;
+  text($("kimst"), listener.on ? `${listener.alive}/${LISTENERS.length} kaynak, ${num(listener.bytes / 1e6, 1)} MB` : "Kapalı");
+  text($("kimrec"), `Kayıt: ${num(witnessed([...core.book.values()]))} biten aday, bir şey söylemek için ${num(DET.enough)} gerekli. Bu izler karara karışmaz.`);
+  const det = listener.on && push ? listener.witness(view.coin, push, Math.floor(view.now / 1000) * 1000) : null;
+  text($("kimsum"), det ? pushSummary(det, push) : listener.on ? "Fiyat verisi bekleniyor." : "");
+  html($("kimrows"), det ? GROUPS.map(([group, ids]) => `<p class="grp gap">${group}</p>${ids.map((id) => {
+    const line = detectorLine(id, det[id]);
+    return `<div class="det"><h3>${line.name}</h3><span class="o ${line.tone}">${line.word}</span><p class="sm mut">${line.text}</p></div>`;
+  }).join("")}`).join("") : "");
 }
 
 /** One tone for "get ready", two for a signal that can be entered. */
@@ -276,10 +291,11 @@ function renderSources() {
   const { sockets } = core.feeds;
   const backup = COINS.some((c) => core.feeds.indexSource(c) === "okx");
   const state = (id) => (id === "okxPublic" && backup && sockets[id].status === "Bağlı" ? "Yedek" : sockets[id].status);
-  const rows = SOCKETS.map(({ id, label }) => {
-    const live = LIVE_FEEDS.includes(id), status = live ? state(id) : "Kapalı";
-    const age = live ? sockets[id].age() : Infinity;
-    return [label, ROLES[id] ?? "“Kim itiyor?” kurulunca açılacak", Number.isFinite(age) ? `${num(age / 1000, 1)} sn` : "", status];
+  const extra = core.listener.sockets, listed = [...SOCKETS.filter((s) => LIVE_FEEDS.includes(s.id)), ...LISTENERS];
+  const rows = listed.map(({ id, label }) => {
+    const live = LIVE_FEEDS.includes(id), status = live ? state(id) : extra[id]?.status ?? "Kapalı";
+    const age = (live ? sockets[id] : extra[id])?.age() ?? Infinity;
+    return [label, ROLES[id] ?? "yalnızca “Kim itiyor?” için", Number.isFinite(age) ? `${num(age / 1000, 1)} sn` : "", status];
   });
   rows.push(["Ekonomik takvim", "haber saatinde sinyali kapatır", "", core.events ? "Bağlı" : "Bağlanıyor"]);
   if (!$("psrc").hidden) {
@@ -305,7 +321,7 @@ function render() {
     renderMarket(view);
     renderCard(view);
     ring(view);
-    if (coin === screen.analysisCoin) renderAnalysis(view);
+    if (coin === screen.analysisCoin) { renderAnalysis(view); renderPush(view); }
   }
   renderSources();
   put($("light"), "book", `${core.bookVersion}|${core.settings.payout}`, renderLight);

@@ -234,6 +234,8 @@ All are public and need no key. Check each message format in the official docume
 | binance | `wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/ethusdt@aggTrade/btcusdt@forceOrder/ethusdt@forceOrder/btcusdt@markPrice@1s/ethusdt@markPrice@1s` | in the address | detectors |
 | bybit | `wss://stream.bybit.com/v5/public/linear` | `{"op":"subscribe","args":["allLiquidation.BTCUSDT","allLiquidation.ETHUSDT","tickers.BTCUSDT","tickers.ETHUSDT"]}`, `{"op":"ping"}` every 20 s | detectors |
 | coinbase | `wss://advanced-trade-ws.coinbase.com` | channels `heartbeats` and `market_trades` for `BTC-USD`, `ETH-USD`, one subscribe message per channel, no JWT | detectors |
+| hyperliquid | `wss://api.hyperliquid.xyz/ws` | `{"method":"subscribe","subscription":{"type":"trades","coin":"BTC"}}` and `ETH`, `{"method":"ping"}` every 20 s; `users` is [buyer, seller], side `B` = the buyer was aggressive | detectors |
+| bybitRest | `https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=5min&limit=200&endTime=…` | newest first | detector Pozisyon |
 | okxRest | `https://www.okx.com/api/v5/market/candles?instId=…&bar=5m&limit=300&after=…`, then `/market/history-candles` for older pages | newest first; `after` returns rows OLDER than that ms; page by the number of rows actually returned | history, critical |
 | okxIndexRest | `https://www.okx.com/api/v5/market/history-index-candles?instId=BTC-USDT&bar=1m&limit=100&after=…` | newest first, 100 rows, any age | late settlement |
 | mexcRest | `https://contract.mexc.com/api/v1/contract/kline/index_price/BTC_USDT?interval=Min1&start=…&end=…` | seconds, at most 2,000 rows | only checked by `test.html` |
@@ -347,7 +349,8 @@ Database `nexus`, stores `signals` (valid breaks), `breaks` (all other breaks, f
 | Rail "LONG bölgesi / SHORT bölgesi" | the two 48-candle levels and the live price |
 | Chart | OKX candles; the last one moves with the live price; 5 min and 15 min (15 = three 5-minute candles aligned to UTC quarters); dashed 4-hour levels; a marker on each valid signal |
 | Signal analysis, "Karar verenler" | last evaluation in SIGNAL, LATE, RESULT; provisional evaluation of the nearer level in WAIT, ARMED. Bars: ext×100 with mark at 30; number of agreeing voters×20 with mark at 20; run/3 with mark at 2/3; VR/2.4 with mark at 1.8/2.4; label score/8 with mark at 6/8 |
-| "Dinleyenler" | Ahtapot: its score if the candle closed now and its settled live signals. "Kim itiyor?": says that it is not built yet, until phase 4 |
+| "Dinleyenler" | Ahtapot: its score if the candle closed now and its settled live signals |
+| "Kim itiyor?" | a card of its own under the analysis: the switch, sources and megabytes heard, one line per detector for the last five minutes, how many candidates have ended |
 | Decision list | the five conditions, each true or false |
 | Events | `data/events.json`, future events only, nearest first, at most 6; the news card stays in its "Kaynak bekliyor" state |
 | Karne, "Geçmiş test" | `data/performance.json` only |
@@ -388,19 +391,21 @@ Numbers use `tr-TR` formatting, percent sign first (%64), BTC with 1 decimal and
 
 ## 8. Silent detectors, "Kim itiyor?" (`js/detectors.js`, phase 4)
 
-They run at the close of every break of 3.4 and every candidate of 3.9, signal or not, and store `TRAP`, `REAL` or `NONE` plus their raw numbers. **They never change a decision.** Their constants are guesses frozen before any data exists, `DET_VERSION = "det-2.0.0"`. Window = the candle [T-300 s, T] unless stated. "Push side" = taker buys for an up push, taker sells for a down push. Missing data gives NONE.
+They run at the close of every break of 3.4 and every candidate of 3.9, signal or not, and store `TRAP`, `REAL` or `NONE` plus their raw numbers. **They never change a decision.** They listen only while the switch on the card is on (about 400 MB an hour; OKX alone was 260 and 331 MB an hour in two measured minutes), on sockets of their own (`js/listen.js`). A source counts from the moment since which it has been heard without a break. The notes are records of their own (`det-2.0.0|coin|closeTime`), settled like the others and never counted as signals. Their constants are guesses frozen before any data exists, `DET_VERSION = "det-2.0.0"`. Window = the candle [T-300 s, T] unless stated. "Push side" = taker buys for an up push, taker sells for a down push. Missing data gives NONE.
 
 | Detector | TRAP | REAL |
 |---|---|---|
 | Yorgunluk (OKX swap trades). impact(w) = push × price change in w ÷ push-side notional in w | last 60 s notional >= 0.5 × (previous 240 s notional ÷ 4) and impact(last 60) <= 0.5 × impact(previous 240), the latter > 0 | impact(last 60) >= impact(previous 240) |
 | Likidasyon (Bybit + OKX + Binance), notional of positions liquidated BY the push (shorts for an up break), against the mean 5-minute sum of the previous 60 min (needs 60 min of data) | sum >= 3 × mean and last 60 s <= 20% of the sum | sum >= 3 × mean and last 60 s >= 50% |
-| Pozisyon (OKX open interest in coin). d = ln(OI now ÷ OI 60 min ago) ÷ (standard deviation of its 5-minute log changes over the last 24 h × √12); needs 8 h of data | d <= -0.5, "Pozisyonlar kapanıyor" | d >= 0.5, "Yeni para giriyor" |
+| Pozisyon (Bybit open interest in coin; the history of OKX does not answer a browser). d = ln(OI now ÷ OI 60 min ago) ÷ (standard deviation of its 5-minute log changes over the last 24 h × √12); needs 8 h of data | d <= -0.5, "Pozisyonlar kapanıyor" | d >= 0.5, "Yeni para giriyor" |
 | Cüzdan (Hyperliquid trades). Push-side taker notional per wallet | largest wallet >= 40% of it, "Tek elden itme" | largest five wallets < 40%, "Kalabalık" |
 | Spot (OKX spot against OKX swap), net = push × (taker buy - taker sell) ÷ total | swap net >= 0.10 and spot net <= 0 | spot net >= 0.10 |
 | Emir defteri (OKX `books`): largest level within 0.30% ahead of the price, at least 5 × the median level there, alive for 10 s or more | shrinks by 80% while less than 20% of it traded | 60% or more of it traded |
 | Tek borsa: 5-minute return of OKX against the median of Binance, Bybit, Coinbase | push × median <= 0.5 × push × OKX return | push × median >= 0.9 × push × OKX return |
 
-Wallet addresses stay on the device, are shown shortened, and are never linked to a person. Verify the OKX book checksum if it is documented, and resubscribe on a mismatch. In the UI group them: Likidite = Likidasyon + Tek borsa; Emir defteri; Türevler = Yorgunluk + Pozisyon + Spot; Cüzdan.
+Wallet addresses stay on the device, are shown shortened, and are never linked to a person. OKX has retired the book checksum: `prevSeqId` must equal the last `seqId`, otherwise the socket is opened again. In the UI group them: Likidite = Likidasyon + Tek borsa; Emir defteri; Türevler = Yorgunluk + Pozisyon + Spot; Cüzdan.
+
+Pozisyon was tried on two years of Binance open interest (22 December 2026, 9,390 signals of the core rule): 10 minutes later TRAP was right 55.8%, REAL 55.1%, 30 minutes later 56.4% and 56.7%. No use was found.
 
 A detector may be proposed to the user only when all are true: at least 30 days, at least 600 settled candidates, TRAP beats REAL by 6 points or more, and the sign is the same in both halves of the time and in both coins. Do not switch it on: a new rule version needs the user's consent and its own 30 silent days first.
 

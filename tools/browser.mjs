@@ -2,8 +2,8 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname } from "node:path";
-import { SOCKETS } from "../js/config.js";
-import { messages, restCandles } from "../test/market.mjs";
+import { LISTENERS, SOCKETS } from "../js/config.js";
+import { messages, openInterest, restCandles, tape } from "../test/market.mjs";
 import { mexcRest, okxRest, samples } from "../test/samples.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -60,12 +60,12 @@ export async function openLive(site, { start, viewport, dead = [], path = "", ev
   });
   if (events) await page.route("**/data/events.json", (route) => route.fulfill({ json: { events } }));
   await page.routeWebSocket(/^wss:/, (ws) => {
-    const { id } = SOCKETS.find((s) => new URL(s.url).href === new URL(ws.url()).href);
+    let { id } = [...SOCKETS, ...LISTENERS].find((s) => new URL(s.url).href === new URL(ws.url()).href);
     const send = () => {
       if (down.has(id)) { ws.close(); return; }
-      for (const coin of ["BTC", "ETH"]) for (const text of messages[id](coin, now())) ws.send(text);
+      for (const coin of ["BTC", "ETH"]) for (const text of (messages[id] ?? tape[id])(coin, now())) ws.send(text);
     };
-    ws.onMessage(() => send());
+    ws.onMessage((asked) => { if (asked.includes("\"books\"")) id = "okxTape"; send(); });
     const timer = setInterval(send, 250);
     timers.add(timer);
     ws.onClose(() => clearInterval(timer));
@@ -96,7 +96,7 @@ export async function preparePage(browser, mode, viewport) {
     const url = new URL(route.request().url());
     const json = url.host.includes("okx")
       ? okxRest(Date.now(), Number(url.searchParams.get("limit")), Number(url.searchParams.get("after")) || undefined)
-      : mexcRest(Date.now());
+      : url.host.includes("bybit") ? openInterest(url.searchParams) : mexcRest(Date.now());
     await route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
   });
   if (mode === "working") {

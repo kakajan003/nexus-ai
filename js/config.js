@@ -1,6 +1,7 @@
-export const SITE_VERSION = "0.3.0";
+export const SITE_VERSION = "0.4.0";
 export const RULE_VERSION = "core-1.0.0";
 export const SILENT_VERSION = "octo-2.0.0";
+export const DET_VERSION = "det-2.0.0";
 export const COINS = ["BTC", "ETH"];
 export const HORIZONS = [10, 30, 60];
 export const MAIN_HORIZON = 30;
@@ -34,6 +35,18 @@ export const OCTO = Object.freeze({
     base: 0.29, core: 0.06, push: -0.09, volume: 0.07, morning: 0.24, afternoon: 0.36, usOpen: -0.32, break12h: 0.17, funding: -0.2,
   },
   threshold: 0.44, pauseMs: 1800000,
+});
+
+// "Kim itiyor?", frozen under DET_VERSION (SPEC.md section 8) before any data existed. Takes notes only.
+export const DET = Object.freeze({
+  keepMs: 660000, freshMs: 60000, waitMs: 2000, enough: 600,
+  fatigue: { lastMs: 60000, volume: 0.5, impact: 0.5 },
+  liquidation: { lastMs: 60000, meanMs: 3600000, memoryMs: 4200000, times: 3, over: 0.2, going: 0.5 },
+  position: { limit: 0.5, hour: 12, window: 288, minimum: 96 },
+  wallet: { share: 0.4 },
+  spot: { net: 0.1 },
+  book: { reach: 0.003, times: 5, aliveMs: 10000, shrink: 0.8, pulledShare: 0.2, eatenShare: 0.6, levels: 10 },
+  lonely: { trap: 0.5, real: 0.9 },
 });
 
 // Percent for an entry inside each zone (SPEC.md 4), and where each zone ends after the candle close.
@@ -137,6 +150,25 @@ export const SOCKETS = Object.freeze([
     ping: null, pingMs: 0,
     slowMs: 10000, staleMs: 30000,
   },
+  {
+    id: "hyperliquid", label: "Hyperliquid", critical: false,
+    url: "wss://api.hyperliquid.xyz/ws",
+    subscribe: COINS.map((coin) => ({ method: "subscribe", subscription: { type: "trades", coin } })),
+    ping: JSON.stringify({ method: "ping" }), pingMs: 20000,
+    slowMs: 10000, staleMs: 30000,
+  },
+]);
+
+const socketOf = (id) => SOCKETS.find((s) => s.id === id);
+/** Opened only while "Kim itiyor?" listens. */
+export const LISTENERS = Object.freeze([
+  {
+    ...socketOf("okxPublic"), id: "okxTape", label: "OKX işlemler ve emir defteri",
+    liveSubscribe: [{ op: "subscribe", args: [...args("trades", [...swaps, ...spots]), ...args("books", swaps), { channel: "liquidation-orders", instType: "SWAP" }] }],
+  },
+  // Without aggTrade: the price of every second is enough here and saves most of the traffic.
+  { ...socketOf("binance"), url: "wss://fstream.binance.com/market/stream?streams=btcusdt@forceOrder/ethusdt@forceOrder/btcusdt@markPrice@1s/ethusdt@markPrice@1s" },
+  socketOf("bybit"), socketOf("coinbase"), socketOf("hyperliquid"),
 ]);
 
 export const LIVE_FEEDS = ["mexcIndex", "okxCandle", "okxPublic"];
@@ -168,5 +200,7 @@ export const okxIndexMinutesUrl = (instId, before) => `${OKX_REST}/history-index
 const MEXC_REST = "https://contract.mexc.com/api/v1/contract/kline/index_price";
 export const okxCandlesUrl = (instId, { after, limit = 300, history = false } = {}) =>
   `${OKX_REST}/${history ? "history-candles" : "candles"}?instId=${instId}&bar=5m&limit=${limit}${after ? `&after=${after}` : ""}`;
+/** Newest first, 200 rows of five minutes that end at `end`. */
+export const openInterestUrl = (coin, end) => `https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${coin}USDT&intervalTime=5min&limit=200&endTime=${end}`;
 export const mexcIndexUrl = (symbol, startSec, endSec) =>
   `${MEXC_REST}/${symbol}?interval=Min1&start=${startSec}&end=${endSec}`;

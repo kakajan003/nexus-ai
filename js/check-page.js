@@ -1,8 +1,9 @@
 import {
   CLOCK_SAMPLES, COINS, REST_TIMEOUT_MS, SITE_VERSION, SOCKETS, TEST_DURATION_MS, TIME_ZONE, mexcIndexUrl, okxCandlesUrl,
+  openInterestUrl,
 } from "./config.js";
 import { checkAudio, checkStorage, checkWakeLock } from "./device.js";
-import { parseMexcRows, parseOkxRows } from "./messages.js";
+import { parseInterest, parseMexcRows, parseOkxRows } from "./messages.js";
 import { SocketProbe, probeRest } from "./probe.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,10 @@ function restChecks() {
   });
   return [
     ...COINS.map((c) => okx(c, false)), ...COINS.map((c) => okx(c, true)), ...COINS.map(mexc),
+    ...COINS.map((coin) => ({
+      id: "bybitRest", label: `Bybit açık pozisyon, ${coin}`, url: openInterestUrl(coin, now),
+      parse: (body) => { const rows = parseInterest(body); return { count: rows.length, newest: rows[0]?.[0] ?? null, gaps: 0 }; },
+    })),
     {
       id: "events", label: "Takvim dosyası", url: "data/events.json", crossOrigin: false,
       parse: (body) => ({ count: body.events.length, newest: null, gaps: 0 }),

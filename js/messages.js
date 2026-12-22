@@ -70,7 +70,20 @@ function coinbase(m) {
   return { ...result(m.channel, null, Date.parse(m.timestamp)), coins };
 }
 
-const PARSERS = { mexcIndex: mexc, okxCandle, okxPublic, binance, bybit, coinbase };
+function hyperliquid(m) {
+  if (m.channel !== "trades" || !Array.isArray(m.data)) return null;
+  const trades = m.data.filter((t) => positive(t.px)), coins = [...new Set(trades.map((t) => coinOf(t.coin)).filter(Boolean))];
+  // Trades of the past come first, so their time says nothing about the clock.
+  return coins.length ? { ...result(m.channel, null, null), coins } : null;
+}
+
+/** Bybit's open interest -> [[time, coins]]. */
+export function parseInterest(body) {
+  if (!Array.isArray(body?.result?.list)) throw new Error("no list");
+  return body.result.list.map((x) => [Number(x.timestamp), Number(x.openInterest)]).filter(([t, x]) => t > 0 && x > 0);
+}
+
+const PARSERS = { mexcIndex: mexc, okxCandle, okxPublic, binance, bybit, coinbase, hyperliquid };
 
 /** Throws on malformed JSON; the caller counts it. */
 export function parseMessage(feedId, text) {

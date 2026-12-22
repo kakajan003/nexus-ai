@@ -14,8 +14,8 @@ test("every exchange blocked: no exception, each failure is shown", async () => 
   const { page, errors } = await preparePage(site.browser, "blocked", PHONE);
   await runConnectionTest(page, site.base);
   assert.deepEqual(errors, []);
-  assert.deepEqual(await tags(page, "sockets"), Array(6).fill("Engelli"));
-  assert.deepEqual(await tags(page, "rest"), [...Array(6).fill("Engelli"), "Bağlı"]);
+  assert.deepEqual(await tags(page, "sockets"), Array(7).fill("Engelli"));
+  assert.deepEqual(await tags(page, "rest"), [...Array(8).fill("Engelli"), "Bağlı"]);
   assert.equal(await page.textContent("#vtitle"), "Eksik: OKX canlı mumları, OKX geçmiş mumları, endeks fiyatı (MEXC veya OKX)");
   await page.close();
 });
@@ -25,8 +25,8 @@ test("everything reachable: works, and the report can be copied", async () => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await runConnectionTest(page, site.base);
   assert.deepEqual(errors, []);
-  assert.deepEqual(await tags(page, "sockets"), Array(6).fill("Bağlı"));
-  assert.deepEqual(await tags(page, "rest"), Array(7).fill("Bağlı"));
+  assert.deepEqual(await tags(page, "sockets"), Array(7).fill("Bağlı"));
+  assert.deepEqual(await tags(page, "rest"), Array(9).fill("Bağlı"));
   assert.equal(await page.textContent("#vtitle"), "Site bu bağlantıda çalışır");
   await page.click("#copy");
   await page.waitForFunction(() => document.getElementById("copied").textContent.startsWith("Kopyalandı"));

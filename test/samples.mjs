@@ -16,6 +16,9 @@ export const samples = {
     channel: "market_trades", timestamp: new Date(ts).toISOString(),
     events: [{ type: "update", trades: [{ product_id: `${c}-USD`, price: String(price[c]), size: "1", side: "BUY" }] }],
   })],
+  hyperliquid: (c, ts) => [text({
+    channel: "trades", data: [{ coin: c, side: "B", px: String(price[c]), sz: "0.1", time: ts, hash: "0x0", tid: 1, users: [`0x${"a".repeat(40)}`, `0x${"b".repeat(40)}`] }],
+  })],
 };
 
 export function okxRest(now, limit, after = now + 1) {

@@ -1,5 +1,5 @@
-import { SOCKETS } from "../js/config.js";
-import { messages, restCandles } from "./market.mjs";
+import { LISTENERS, SOCKETS } from "../js/config.js";
+import { messages, restCandles, tape } from "./market.mjs";
 
 /** A clock, sockets and REST that run as fast as the machine allows. */
 export class VirtualWorld {
@@ -9,7 +9,7 @@ export class VirtualWorld {
       now: () => this.time + this.phoneError,
       setTimeout: (fn, ms) => { const id = this.nextId++; this.timers.set(id, { at: this.time + ms, fn }); return id; },
       clearTimeout: (id) => this.timers.delete(id),
-      openSocket: (url) => this.open(SOCKETS.find((s) => s.url === url).id),
+      openSocket: (url) => this.open([...SOCKETS, ...LISTENERS].find((s) => s.url === url).id),
       getJson: async (url) => {
         if (this.restDown) throw new TypeError("Load failed");
         return restCandles(url, this.time);
@@ -18,7 +18,7 @@ export class VirtualWorld {
   }
 
   open(id) {
-    const socket = { id, live: false, send() {}, close: () => this.sockets.delete(socket) };
+    const socket = { id, live: false, send: (text) => { if (text.includes("\"books\"")) socket.id = "okxTape"; }, close: () => this.sockets.delete(socket) };
     this.env.setTimeout(() => {
       if (this.frozen) return;
       if (this.dead.has(id)) { socket.onclose?.(); return; }
@@ -50,7 +50,7 @@ export class VirtualWorld {
       }
       this.time = second;
       for (const socket of [...this.sockets]) {
-        for (const coin of ["BTC", "ETH"]) for (const data of messages[socket.id](coin, this.time)) {
+        for (const coin of ["BTC", "ETH"]) for (const data of (messages[socket.id] ?? tape[socket.id])(coin, this.time)) {
           if (!(this.noConfirm && socket.id === "okxCandle" && data.endsWith('"1"]]}'))) socket.onmessage({ data });
         }
       }
@@ -64,7 +64,7 @@ export class VirtualWorld {
     const piled = this.time + 1000;
     this.time += ms;
     for (const socket of this.sockets) {
-      for (let k = 0; k < 30; k++) for (const data of messages[socket.id]("BTC", piled + k)) socket.onmessage({ data });
+      for (let k = 0; k < 30; k++) for (const data of (messages[socket.id] ?? tape[socket.id])("BTC", piled + k)) socket.onmessage({ data });
     }
     this.sockets.clear();
   }

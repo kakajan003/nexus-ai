@@ -1,9 +1,10 @@
 import { rowOf } from "./book.js";
-import { CANDLE_MS, COINS, HORIZONS, LIVE, MAIN_HORIZON, OCTO, PAYOUT, RULE_VERSION, SILENT_VERSION } from "./config.js";
+import { CANDLE_MS, COINS, DET, HORIZONS, LIVE, MAIN_HORIZON, OCTO, PAYOUT, RULE_VERSION, SILENT_VERSION } from "./config.js";
 import { computeSeries, evaluateAt, measureToward } from "./engine.js";
 import { Feeds, browserEnv } from "./feeds.js";
+import { Listener } from "./listen.js";
 import { octoAt, pushOf, tendency } from "./octo.js";
-import { cardState, eventNear, fillEmpty, isSettled, makeRecord, makeSilentRecord, mergeRecord, settle, upgradeRecord } from "./signals.js";
+import { cardState, eventNear, fillEmpty, isSettled, makeRecord, makeSilentRecord, makeWitness, mergeRecord, settle, upgradeRecord } from "./signals.js";
 import { quarterMove, strengthOf } from "./strength.js";
 
 const TICK_MS = 250;
@@ -14,9 +15,10 @@ export class Core {
   constructor({ env = browserEnv, store, onStuck = () => {}, silentRule = octoAt }) {
     Object.assign(this, {
       env, store, onStuck, silentRule, records: new Map(), open: new Map(), book: new Map(), bookVersion: 0, events: null,
-      settings: { horizon: MAIN_HORIZON, payout: PAYOUT.initial, sound: false, mexcReady: false }, storageFailed: !store.persistent,
+      settings: { horizon: MAIN_HORIZON, payout: PAYOUT.initial, sound: false, mexcReady: false, listen: false }, storageFailed: !store.persistent,
     });
     this.feeds = new Feeds(env);
+    this.listener = new Listener(env, () => this.feeds.now());
     this.coins = Object.fromEntries(COINS.map((c) => [c, {
       evaluated: 0, last: null, marks: [], skipped: new Set(), askedAt: 0, provisional: null, provisionalKey: "", silentAt: 0, note: null,
     }]));
@@ -27,8 +29,9 @@ export class Core {
     const [saved] = await Promise.all([this.save(() => this.store.getSetting("screen")), this.save(() => this.loadRecords())]);
     if (HORIZONS.includes(saved?.horizon)) this.settings.horizon = saved.horizon;
     if (saved?.payout >= PAYOUT.min && saved.payout <= PAYOUT.max) this.settings.payout = saved.payout;
-    for (const name of ["sound", "mexcReady"]) this.settings[name] = saved?.[name] === true;
+    for (const name of ["sound", "mexcReady", "listen"]) this.settings[name] = saved?.[name] === true;
     this.feeds.start();
+    if (this.settings.listen) this.listener.start();
     this.tick();
   }
 
@@ -48,6 +51,8 @@ export class Core {
   change(settings) {
     Object.assign(this.settings, settings);
     this.save(() => this.store.setSetting("screen", { ...this.settings }));
+    if (settings.listen === true) this.listener.start();
+    if (settings.listen === false) this.listener.stop();
   }
 
   /** Runs one storage operation. A failure never stops the page, it only shows a notice. */
@@ -70,6 +75,7 @@ export class Core {
       this.feeds.watch();
       for (const coin of COINS) { this.watchClose(coin); this.evaluate(coin); }
       this.settleAll();
+      this.listener.tick();
     } finally {
       this.env.setTimeout(() => this.tick(), TICK_MS);
     }
@@ -81,6 +87,7 @@ export class Core {
     if (wall - this.resumedAt < 2000) return;
     this.resumedAt = wall;
     this.feeds.restart();
+    this.listener.resume();
     this.env.setTimeout(() => {
       if (this.resumedAt === wall && this.feeds.stuck) this.onStuck();
     }, LIVE.stuckMs);
@@ -136,10 +143,20 @@ export class Core {
         state.silentAt = closeTime;
         if (wanted) this.lock(makeSilentRecord(coin, note, now, { event }));
       }
-      if (i === last) Object.assign(state, { last: e, note });
+      if (i === last) {
+        Object.assign(state, { last: e, note });
+        // The trades of the last second arrive a moment after the close.
+        if (note?.candidate && now - closeTime < DET.freshMs) this.env.setTimeout(() => this.bearWitness(coin, note, { event, valid: e.valid }), DET.waitMs);
+      }
     }
     state.marks = state.marks.slice(-MARKS);
     state.evaluated = run[last].t;
+  }
+
+  /** Writes down who was pushing at the close of a candidate, when anything was heard at all. */
+  bearWitness(coin, note, about) {
+    const det = this.listener.witness(coin, note.push, note.openTime + CANDLE_MS);
+    if (det && Object.values(det).some((d) => d.numbers)) this.lock(makeWitness(coin, note, det, this.feeds.now(), about));
   }
 
   /** The silent rule rests for 30 minutes after each of its signals, also across a reload. */
