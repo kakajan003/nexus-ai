@@ -1,0 +1,189 @@
+{
+ "asOf": "2026-12-22",
+ "source": "OKX economic calendar, United States, high importance",
+ "note": "Times may change. Update by hand on request.",
+ "events": [
+  {
+   "timeMs": 1798032600000,
+   "title": "ABD veri paketi",
+   "lines": [
+    "Çekirdek enflasyon (PCE): beklenti %0,2, önceki %0,3",
+    "Büyüme (GSYH, son tahmin): beklenti %4,3, önceki %2,2",
+    "Dayanıklı mal siparişi: beklenti −%0,5, önceki %0,2",
+    "Kişisel gelir ve harcama"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1798657200000,
+   "title": "Fed toplantı tutanakları",
+   "lines": [
+    "Faiz yönüyle ilgili ayrıntılar yayımlanır."
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799074800000,
+   "title": "ABD imalat endeksi (ISM)",
+   "lines": [
+    "Önceki 55,4"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799161200000,
+   "title": "ABD açık iş sayısı (JOLTS)",
+   "lines": [
+    "Önceki 7,739 milyon"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799247600000,
+   "title": "ABD hizmet endeksi (ISM)",
+   "lines": [
+    "Önceki 55,8"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799415000000,
+   "title": "ABD istihdam raporu",
+   "lines": [
+    "Tarım dışı istihdam: önceki −6 bin",
+    "İşsizlik oranı: önceki %4"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799420400000,
+   "title": "Michigan tüketici güveni",
+   "lines": [
+    "Önceki 56,4"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799847000000,
+   "title": "ABD enflasyonu (TÜFE)",
+   "lines": [
+    "Yıllık: önceki %3,7",
+    "Çekirdek yıllık: önceki %2,9"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1799933400000,
+   "title": "ABD üretici fiyatları (ÜFE)",
+   "lines": [
+    "Aylık: önceki −%0,1"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1800019800000,
+   "title": "ABD perakende satışları",
+   "lines": [
+    "Aylık: önceki %0"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1801056600000,
+   "title": "ABD dayanıklı mal siparişleri",
+   "lines": [],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1801076400000,
+   "title": "Fed faiz kararı",
+   "lines": [
+    "Önceki %4,25",
+    "Basın toplantısı 30 dakika sonra"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1801143000000,
+   "title": "ABD veri paketi",
+   "lines": [
+    "Büyüme (GSYH, ilk tahmin)",
+    "Çekirdek enflasyon (PCE)",
+    "Kişisel gelir ve harcama"
+   ],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1801494000000,
+   "title": "ABD imalat endeksi (ISM)",
+   "lines": [],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  },
+  {
+   "timeMs": 1801580400000,
+   "title": "ABD açık iş sayısı (JOLTS)",
+   "lines": [],
+   "impact": "Yüksek",
+   "coins": [
+    "BTC",
+    "ETH"
+   ]
+  }
+ ]
+}
