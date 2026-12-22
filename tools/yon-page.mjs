@@ -9,11 +9,11 @@ function table(name) {
   return { start: Number(rows[0][0]), count: rows.length, columns: Object.fromEntries(head.map((h, k) => [h, rows.map((r) => Number(r[k]))])) };
 }
 
-/** Real prices of the twelve coins: 4-hour candles from 20 April and 5-minute closes from 10 September to 7 November 2026. */
-export const loadSample = () => ({ blocks: table("blocks.csv.gz"), bars: table("bars.csv.gz") });
+/** Real prices of the twelve coins: 4-hour candles from 20 April and 5-minute closes from 10 September to 7 November 2026, and the highs and lows of ETH. */
+export const loadSample = () => ({ blocks: table("blocks.csv.gz"), bars: table("bars.csv.gz"), eth: table("eth.csv.gz") });
 
 /** OKX as it looked at a moment of the sample. The open candle stands at the last close times `answer.move`. */
-export function exchange({ blocks, bars } = loadSample()) {
+export function exchange({ blocks, bars, eth } = loadSample()) {
   const answer = (url, now) => {
     const { pathname, searchParams: q } = new URL(url);
     if (pathname.endsWith("/time")) return { code: "0", data: [{ ts: String(now) }] };
@@ -21,7 +21,7 @@ export function exchange({ blocks, bars } = loadSample()) {
     for (let t = after - ms; t >= Math.max(start, after - Number(q.get("limit")) * ms); t -= ms) {
       const i = (t - start) / ms, open = t + ms > now, last = open && !long ? columns[coin][i - 1] * answer.move : null;
       if (t > now) continue;
-      data.push([t, ...(long ? [columns[`${coin}.c`][i], columns[`${coin}.h`][i], columns[`${coin}.l`][i], columns[`${coin}.c`][i]] : Array(4).fill(last ?? columns[coin][i])), 0, 0, 0, open ? 0 : 1].map(String));
+      data.push([t, ...(long ? [columns[`${coin}.c`][i], columns[`${coin}.h`][i], columns[`${coin}.l`][i], columns[`${coin}.c`][i]] : [last ?? columns[coin][i], last ?? (coin === "ETH" ? eth.columns.h : columns[coin])[i], last ?? (coin === "ETH" ? eth.columns.l : columns[coin])[i], last ?? columns[coin][i]]), 0, 0, 0, open ? 0 : 1].map(String));
     }
     return { code: "0", data };
   };

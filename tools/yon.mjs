@@ -10,7 +10,7 @@ import { COINS, SUPPLIES } from "./usdtd.mjs";
 const M = RULE.barMs, B = RULE.blockMs, H = 3600000, CAPITAL = 1000, WARM_UP = 600, YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026], SPLIT = Date.UTC(2024, 0, 1), STOPS = [3, 5, 8], GOALS = [3, 5, 10, 20];
 const SAMPLE = { blocks: Date.UTC(2026, 3, 20), bars: Date.UTC(2026, 8, 10), end: Date.UTC(2026, 10, 8) };
 
-function load(folder, coin) {
+export function load(folder, coin) {
   const bytes = readFileSync(`${folder}/${coin}.bin`), x = new Float64Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), n = x.length / 5, start = x[0];
   for (let i = 1; i < n; i++) if (x[i * 5] !== start + i * M) throw new Error(`${coin}: hole at ${x[i * 5]}`);
   const read = (k) => (t) => x[(t - start) / M * 5 + k];
@@ -38,7 +38,7 @@ export function turnsOf(coins, rows, to) {
   return turns;
 }
 
-const round = (x, digits = 2) => Number(x.toFixed(digits)) + 0, mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, grow = (list) => Math.round(list.reduce((a, x) => a * (1 + x), CAPITAL)), yearOf = (t) => new Date(t).getUTCFullYear();
+export const round = (x, digits = 2) => Number(x.toFixed(digits)) + 0, mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, grow = (list) => Math.round(list.reduce((a, x) => a * (1 + x), CAPITAL)), yearOf = (t) => new Date(t).getUTCFullYear();
 
 /** The whole account in every trade at `x` times its size: [x, what 1000 dollars became, deepest fall in percent]. */
 function borrowed(nets, x) {
