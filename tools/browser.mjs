@@ -14,7 +14,7 @@ const TEST_SECONDS = 9;
 /** Serves the site under /nexus-ai/, like GitHub Pages. */
 export async function openBrowser() {
   const server = createServer(async (req, res) => {
-    const path = new URL(req.url, "http://x").pathname.replace(/^\/nexus-ai\//, "").replace(/^$/, "index.html");
+    const path = new URL(req.url, "http://x").pathname.replace(/^\/nexus-ai\//, "").replace(/(^|\/)$/, "$1index.html");
     try {
       const body = await readFile(new URL(path, ROOT));
       res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain" }).end(body);
@@ -34,7 +34,7 @@ export async function openBrowser() {
   };
 }
 
-function watchErrors(page) {
+export function watchErrors(page) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (!/Failed to load resource|WebSocket connection to|blocked by CORS/.test(m.text())) errors.push(m.text()); });

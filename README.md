@@ -23,6 +23,12 @@ Sayfa açıkken çalışır. Telefon kilitliyken ya da başka uygulamadayken hab
 
 Kayıtlar yalnızca telefonunda durur. Ayarlardaki **Kayıtları dışa aktar** ile arada bir yedek al.
 
+## İkinci sayfa: 2 Mum Kırılım
+
+https://kakajan003.github.io/nexus-ai/iki-mum/
+
+ETH için 15 dakikalık ayrı bir kural. NEXUS’un kararına karışmaz. **Zarar durdurması yoktur:** iki yıllık denemede 24 ayrı başlangıcın 11 tanesinde bir işlem hedefe varmadan takılı kaldı. Ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.

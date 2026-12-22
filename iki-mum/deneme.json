@@ -1,0 +1,297 @@
+{
+ "version": "iki-mum-1.0",
+ "from": 1734847200000,
+ "to": 1797919200000,
+ "signals": 1342,
+ "passed": 322,
+ "entered": 40,
+ "targets": 39,
+ "worth": 569,
+ "open": {
+  "side": "LONG",
+  "time": 1761634800000,
+  "entry": 4114.57,
+  "target": 4184.9,
+  "days": 419,
+  "net": -64.6
+ },
+ "alone": {
+  "n": 322,
+  "day": 73,
+  "week": 89.1,
+  "month": 94.7,
+  "over5": 16.8,
+  "over10": 10.2,
+  "over25": 5
+ },
+ "toss": {
+  "n": 3220,
+  "day": 69.5,
+  "week": 88.6,
+  "month": 93.8,
+  "over5": 16.7,
+  "over10": 10.3,
+  "over25": 5.6
+ },
+ "direction": {
+  "15": {
+   "n": 322,
+   "hit": 44.4
+  },
+  "30": {
+   "n": 321,
+   "hit": 48
+  },
+  "60": {
+   "n": 322,
+   "hit": 48.8
+  }
+ },
+ "starts": [
+  {
+   "from": 1735689600000,
+   "trades": 36,
+   "worth": 545,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1738368000000,
+   "trades": 27,
+   "worth": 503,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1740787200000,
+   "trades": 23,
+   "worth": 458,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1743465600000,
+   "trades": 31,
+   "worth": 512,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1746057600000,
+   "trades": 24,
+   "worth": 449,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1748736000000,
+   "trades": 17,
+   "worth": 417,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1751328000000,
+   "trades": 68,
+   "worth": 2046,
+   "worst": -90.9,
+   "open": null
+  },
+  {
+   "from": 1754006400000,
+   "trades": 10,
+   "worth": 391,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1756684800000,
+   "trades": 20,
+   "worth": 426,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1759276800000,
+   "trades": 14,
+   "worth": 401,
+   "worst": -69.8,
+   "open": {
+    "side": "LONG",
+    "time": 1761634800000,
+    "entry": 4114.57,
+    "target": 4184.9,
+    "days": 419,
+    "net": -64.6
+   }
+  },
+  {
+   "from": 1761955200000,
+   "trades": 76,
+   "worth": 2399,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1764547200000,
+   "trades": 70,
+   "worth": 2202,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1767225600000,
+   "trades": 9,
+   "worth": 565,
+   "worst": -55,
+   "open": {
+    "side": "LONG",
+    "time": 1769746500000,
+    "entry": 2760.74,
+    "target": 2813.95,
+    "days": 326,
+    "net": -47.2
+   }
+  },
+  {
+   "from": 1769904000000,
+   "trades": 63,
+   "worth": 1960,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1772323200000,
+   "trades": 56,
+   "worth": 1705,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1775001600000,
+   "trades": 49,
+   "worth": 1538,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1777593600000,
+   "trades": 36,
+   "worth": 1406,
+   "worst": -32.6,
+   "open": null
+  },
+  {
+   "from": 1780272000000,
+   "trades": 27,
+   "worth": 1320,
+   "worst": -51.6,
+   "open": null
+  },
+  {
+   "from": 1782864000000,
+   "trades": 21,
+   "worth": 1259,
+   "worst": -51.6,
+   "open": null
+  },
+  {
+   "from": 1785542400000,
+   "trades": 14,
+   "worth": 1182,
+   "worst": -51.6,
+   "open": null
+  },
+  {
+   "from": 1788220800000,
+   "trades": 30,
+   "worth": 1336,
+   "worst": -15.3,
+   "open": null
+  },
+  {
+   "from": 1790812800000,
+   "trades": 1,
+   "worth": 539,
+   "worst": -54.2,
+   "open": {
+    "side": "LONG",
+    "time": 1791273600000,
+    "entry": 2709.91,
+    "target": 2735.86,
+    "days": 76,
+    "net": -46.2
+   }
+  },
+  {
+   "from": 1793491200000,
+   "trades": 14,
+   "worth": 1205,
+   "worst": -13.5,
+   "open": null
+  },
+  {
+   "from": 1796083200000,
+   "trades": 5,
+   "worth": 1066,
+   "worst": -13.5,
+   "open": null
+  }
+ ]
+}
