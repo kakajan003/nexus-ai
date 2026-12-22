@@ -63,7 +63,7 @@ describe("live site", { concurrency: 4 }, () => {
       // Without the live candle the chart names the last closed one, not an invented one.
       if (id === "okxCandle") assert.match(await s.page.textContent("#ctip"), new RegExp(`^${hhmm(close - 600000)}  açılış \\d.* hacim (?!0,0 )\\d`));
       assert.equal(await s.page.locator("#pcs article").count(), 2);
-      assert.match(await s.page.textContent("#kl"), /%65,3/);
+      await s.page.waitForFunction(() => document.querySelector("#kl").textContent.includes("%65,3"), null, { timeout: 5000 });
       await finish(s);
     }));
   });
