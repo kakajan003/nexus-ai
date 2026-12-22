@@ -1,7 +1,9 @@
-export const SITE_VERSION = "0.2.0";
+export const SITE_VERSION = "0.3.0";
 export const RULE_VERSION = "core-1.0.0";
+export const SILENT_VERSION = "octo-2.0.0";
 export const COINS = ["BTC", "ETH"];
 export const HORIZONS = [10, 30, 60];
+export const MAIN_HORIZON = 30;
 export const CANDLE_MS = 300000;
 
 // Frozen under RULE_VERSION (SPEC.md section 3).
@@ -18,7 +20,42 @@ export const RULE = Object.freeze({
   runWindow: 3, minRun: 2,
 });
 
-export const PROB = Object.freeze({ 10: 64, 30: 63, 60: 58 });
+// The label beside a signal (SPEC.md 3.8). It never makes or stops a signal, it only chooses the probability.
+export const STRENGTH = Object.freeze({
+  minimum: 600, dayWindow: 288, momentum: 0.25, quarterCloses: 80, hourCloses: 49,
+  rsiWindow: 120, rsiLength: 14, pressure: 0.1, strongFrom: 6,
+});
+
+// Frozen under SILENT_VERSION (SPEC.md 3.9). Takes notes only.
+export const OCTO = Object.freeze({
+  firstIndex: 1500, sigmaWindow: 1440, halfLife: 144, lengths: [1, 2, 3, 6],
+  minPush: 1.5, pushLimit: 4, volumeMin: -1, volumeMax: 2.5, longLevel: 144, fundingMinutes: 30,
+  weights: {
+    base: 0.29, core: 0.06, push: -0.09, volume: 0.07, morning: 0.24, afternoon: 0.36, usOpen: -0.32, break12h: 0.17, funding: -0.2,
+  },
+  threshold: 0.44, pauseMs: 1800000,
+});
+
+// Percent for an entry inside each zone (SPEC.md 4), and where each zone ends after the candle close.
+export const PROB = Object.freeze({
+  strong: { 10: [57, 55], 30: [58, 57, 57], 60: [56, 55, 55] },
+  normal: { 10: [55, 54], 30: [55, 55, 54], 60: [53, 53, 53] },
+});
+export const ZONES = Object.freeze({ 10: [60000, 120000], 30: [60000, 180000, 300000], 60: [60000, 180000, 300000] });
+
+// [size of the push up to, percent for 10/30/60, words]
+export const TENDENCY = Object.freeze([
+  [0.25, { 10: 50, 30: 50, 60: 50 }, "yazı tura"],
+  [0.5, { 10: 51, 30: 51, 60: 51 }, "yazı tura"],
+  [1, { 10: 53, 30: 52, 60: 51 }, "çok zayıf"],
+  [1.5, { 10: 54, 30: 53, 60: 52 }, "çok zayıf"],
+  [Infinity, { 10: 55, 30: 54, 60: 53 }, "zayıf, sinyal değil"],
+]);
+// Seconds after the close at which an entry is also followed, to see what a delay costs.
+export const LADDER = Object.freeze([15, 30, 60, 120, 180, 300]);
+/** Settled live signals before the site trusts itself; the same number is the window of the stop light. */
+export const TRIAL = 100;
+export const ENOUGH = 30;
 export const PAYOUT = Object.freeze({ initial: 87, min: 60, max: 95 });
 
 // [distance in ATR up to, close beyond 10/30/60, valid signal 10/30/60]
@@ -108,17 +145,26 @@ export const LIVE = Object.freeze({
   firstPage: 300, repairPage: 100,
   retryMs: [1000, 2000, 4000, 8000, 15000], openTimeoutMs: 10000,
   confirmAskMs: 3000, confirmGiveUpMs: 10000,
-  entryMs: 60000, armedMs: 90000, resultMs: 300000,
+  // After the last zone a signal is too old to enter for every horizon.
+  lateMs: 300000, armedMs: 90000, resultMs: 300000,
+  // No signal is opened this close to a calendar event, before or after.
+  eventMs: 1800000, eventWaitMs: 5000,
   // Time for index messages stamped before a moment to arrive.
   settleWaitMs: 1500,
   indexMemoryMs: 900000,
-  // Older missed signals have no open horizon left.
-  catchUpMs: 3600000,
+  // Signals of candles that closed while the page was away are still written down, marked as late.
+  catchUpMs: 86400000,
+  // One-minute index candles settle what the page slept through.
+  minuteWaitMs: 8000, minuteGapMs: 300, minuteLostMs: 600000,
+  // Records younger than this stay in memory as a whole.
+  recentMs: 172800000,
   jumpMs: 5000, stuckMs: 6000,
   versionCheckMs: 600000,
 });
 
 const OKX_REST = "https://www.okx.com/api/v5/market";
+/** Newest first and older than `before`; a row is [open time, o, h, l, c, confirmed]. */
+export const okxIndexMinutesUrl = (instId, before) => `${OKX_REST}/history-index-candles?instId=${instId}&bar=1m&limit=100&after=${before}`;
 const MEXC_REST = "https://contract.mexc.com/api/v1/contract/kline/index_price";
 export const okxCandlesUrl = (instId, { after, limit = 300, history = false } = {}) =>
   `${OKX_REST}/${history ? "history-candles" : "candles"}?instId=${instId}&bar=5m&limit=${limit}${after ? `&after=${after}` : ""}`;

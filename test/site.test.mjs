@@ -2,7 +2,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hhmm } from "../js/format.js";
-import { openBrowser, openLive } from "../tools/browser.mjs";
+import { IPHONE, openBrowser, openLive } from "../tools/browser.mjs";
 import { SIGNAL } from "../tools/moments.mjs";
 
 let site;
@@ -13,6 +13,8 @@ const PHONE = { width: 390, height: 844 };
 const { close, coin, side } = SIGNAL;
 const live = (options) => openLive(site, { viewport: PHONE, ...options });
 const card = (page, name) => page.locator(`#pcs article`).nth(coin === "BTC" ? 0 : 1).locator(`[data-${name}]`).textContent();
+const horizon = (page, k) => page.click(`#hz button:nth-child(${k})`);
+const enter = async (page) => page.locator("#pcs article").nth(coin === "BTC" ? 0 : 1).locator("[data-took]").click();
 const finish = async ({ page, errors }) => { assert.deepEqual(errors, []); await page.context().close(); };
 
 describe("live site", { concurrency: 4 }, () => {
@@ -24,24 +26,111 @@ describe("live site", { concurrency: 4 }, () => {
     await finish(s);
   });
 
-  test("signal survives a reload, becomes late, and ends with a result", async () => {
+  test("signal survives a reload, loses worth with time, becomes late, and ends with a result", async () => {
     const s = await live({ start: close - 6000 });
-    await s.until(/Giriş için kalan/);
+    await s.until(/En iyi an\. Olasılık %5\d\./);
     assert.equal(await card(s.page, "word"), side);
+    assert.match(await card(s.page, "label"), /^(Güçlü|Normal)$/);
     await s.until(/Giriş endeksi \d/);
     const foot = await card(s.page, "foot");
     await s.page.reload();
-    await s.until(/Giriş için kalan/);
+    await s.until(/En iyi an\./);
     assert.equal(await card(s.page, "foot"), foot);
     await s.skip(60000);
+    await s.until(/Hâlâ açık\. Olasılık %5\d\./);
+    await horizon(s.page, 1);
+    await s.until(/Son dakikalar\./);
+    await s.skip(60000);
+    await s.until(/10 dakika için geç, 30 dakika hâlâ açık\./);
+    await horizon(s.page, 2);
+    await s.skip(180000);
     await s.until(/Giriş süresi doldu, yeni işlem açma\./);
-    const dimmed = () => s.page.locator("#pcs article").nth(coin === "BTC" ? 0 : 1).locator(".off").count();
-    assert.equal(await dimmed(), 4, "the big word and the three small ones");
+    await horizon(s.page, 1);
     await s.skip(close + 594000 - await s.page.evaluate(() => Date.now()));
-    await s.until(/Tahmin (doğru|yanlış) çıktı\. Endeks/);
-    assert.equal(await dimmed(), 2, "only 30 and 60 minutes are still running");
+    await s.until(/Tahmin (doğru|yanlış) çıktı\. (Endeks|OKX endeksi)/);
+    const words = await s.page.locator("#pcs article").nth(coin === "BTC" ? 0 : 1).locator(".h3 b").evaluateAll((list) => list.map((b) => b.className));
+    assert.deepEqual(words.slice(0, 2), ["", "off"], "10 minutes are over, 30 are still running");
     assert.match(await card(s.page, "cd"), /^Fark-?\d/);
-    assert.equal(await card(s.page, "foot"), foot);
+    await finish(s);
+  });
+
+  test("a payout that no probability beats turns the signal into BEKLE with the reason", async () => {
+    const s = await live({ start: close - 12000 });
+    await s.until(/Mum kapanışına/);
+    await s.page.click("#bset");
+    await s.page.fill("#pay", "60");
+    await s.until(/Kırılım var ama %60 kazanç oranında başabaş %62,5\. Olasılık bunu geçmiyor\./, 25000);
+    assert.equal(await card(s.page, "word"), "BEKLE");
+    assert.match(await card(s.page, "problabel"), /başabaşın altında/);
+    assert.equal(await s.page.locator("[data-took]:visible").count(), 0);
+    await finish(s);
+  });
+
+  test("a calendar event shuts the signal on the card", async () => {
+    const event = { title: "Deneme olayı", timeMs: close + 1200000, lines: [], impact: "Yüksek", coins: ["BTC", "ETH"] };
+    const s = await live({ start: close - 5000, events: [event] });
+    await s.until(/Haber saati: Deneme olayı, \d\d:\d\d\. Sinyal vardı ama açılmaz\./);
+    assert.equal(await card(s.page, "word"), "BEKLE");
+    assert.match(await s.page.textContent("#ev"), /Şu an sinyal kapalı/);
+    await finish(s);
+    const empty = await live({ start: close - 200000, events: [] });
+    await empty.page.waitForFunction(() => document.querySelector("#ev").textContent.includes("Takvim bitti"));
+    await finish(empty);
+  });
+
+  test("iPhone: MEXC button explains itself once, the entered trade is kept and settled", async () => {
+    const s = await live({ start: close - 5000, device: IPHONE }), { page } = s;
+    await s.until(/Giriş endeksi \d/);
+    await page.locator("[data-mexc]:visible").first().click();
+    assert.match(await page.textContent("#mexc[open]"), /Kestirmeler/);
+    await page.click("#mexcno");
+    assert.equal(await page.locator("#mexc[open]").count(), 0);
+    await enter(page);
+    await s.until(/Kaydedildi, geri al/);
+    await enter(page);
+    await s.until(/Bu işlemi açtım/);
+    await enter(page);
+    await page.click("#kt button:nth-child(2)");
+    await page.click("#ktab button:nth-child(3)");
+    await page.waitForFunction(() => /(LONG|SHORT) 30 dk…/.test(document.querySelector("#kl").textContent));
+    await s.skip(1810000);
+    await page.waitForFunction(() => /(LONG|SHORT) 30 dk[✓✗]/.test(document.querySelector("#kl").textContent), null, { timeout: 25000 });
+    assert.match(await page.textContent("#kr"), /Ahtapot, sessiz/);
+    await finish(s);
+  });
+
+  test("records leave as a file and come back on another phone; a foreign file changes nothing", async () => {
+    const [one, two] = await Promise.all([live({ start: close - 5000 }), live({ start: close - 5000, dead: ["okxCandle", "okxPublic", "mexcIndex", "rest"] })]);
+    await one.until(/Giriş endeksi \d/);
+    await one.page.click("#bset");
+    const [download] = await Promise.all([one.page.waitForEvent("download"), one.page.click("#export")]);
+    assert.match(download.suggestedFilename(), /^nexus-kayit-\d{4}-\d\d-\d\d\.txt$/);
+    const file = JSON.parse(readFileSync(await download.path(), "utf8"));
+    assert.ok(file.records.length > 5);
+    const { page } = two, give = async (name, body, answer) => {
+      await page.setInputFiles("#import", { name, mimeType: "text/plain", buffer: Buffer.from(body) });
+      await page.waitForFunction((x) => document.querySelector("#smsg").textContent.includes(x), answer);
+    };
+    await page.click("#bset");
+    await give("a.txt", "{}", "Hiçbir şey değişmedi");
+    await give("b.txt", JSON.stringify({ records: [{ ...file.records[0], side: "<img src=x onerror=alert(1)>" }] }), "Hiçbir şey değişmedi");
+    await give("c.txt", JSON.stringify(file), `${file.records.length} kayıt eklendi`);
+    await give("c.txt", JSON.stringify(file), `0 kayıt eklendi, ${file.records.length} tanesi zaten vardı`);
+    await page.click("#kt button:nth-child(2)");
+    assert.match(await page.textContent("#kr"), /NEXUS, hepsi[1-9]/);
+    await Promise.all([finish(one), finish(two)]);
+  });
+
+  test("sound is off until it is asked for, and stays on after a reload", async () => {
+    const s = await live({ start: close - 80000 }), { page } = s;
+    await s.until(/Hazırlan/);
+    await page.click("#bset");
+    assert.equal(await page.isChecked("#sound"), false);
+    await page.check("#sound");
+    assert.match(await page.textContent("#smsg"), /^Ses açık/);
+    await page.reload();
+    await s.until(/Hazırlan/);
+    assert.equal(await page.isChecked("#sound"), true);
     await finish(s);
   });
 
@@ -61,9 +150,10 @@ describe("live site", { concurrency: 4 }, () => {
       await s.until({ mexcIndex: /kırılma ihtimali|ötesinde/, okxPublic: /kırılma ihtimali|ötesinde/, okxCandle: /Bağlantı koptu/, rest: /yükleniyor, \d+\/1800/ }[id]);
       if (id === "mexcIndex") await s.page.waitForSelector("#notice:not([hidden])");
       // Without the live candle the chart names the last closed one, not an invented one.
+      if (id === "okxCandle") await s.page.waitForFunction(() => !["", "Mumlar yükleniyor."].includes(document.querySelector("#ctip").textContent));
       if (id === "okxCandle") assert.match(await s.page.textContent("#ctip"), new RegExp(`^${hhmm(close - 600000)}  açılış \\d.* hacim (?!0,0 )\\d`));
       assert.equal(await s.page.locator("#pcs article").count(), 2);
-      await s.page.waitForFunction(() => document.querySelector("#kl").textContent.includes("%65,3"), null, { timeout: 5000 });
+      await s.page.waitForFunction(() => document.querySelector("#kl").textContent.includes("%57,7"), null, { timeout: 5000 });
       await finish(s);
     }));
   });
@@ -80,14 +170,15 @@ describe("live site", { concurrency: 4 }, () => {
       await fits("panels");
       await page.fill("#pay", "60");
       assert.match(await page.textContent("#bev"), /%62,5/);
-      await page.click("#hz button:nth-child(3)");
-      assert.match(await page.textContent("#pcs"), /başabaşın altında/);
+      await horizon(page, 3);
+      await page.waitForFunction(() => document.querySelector("#kl").textContent.includes("%55,4"));
       for (const id of ["#ca", "#ct", "#aa", "#kt"]) await page.click(`${id} button:nth-child(2)`);
-      assert.match(await page.textContent("#kl"), /Canlı karne henüz kurulmadı/);
-      await fits("end");
+      assert.match(await page.textContent("#kl"), /Henüz az kayıt, \d+\/30/);
+      for (const tab of [2, 3, 1]) { await page.click(`#ktab button:nth-child(${tab})`); await fits(`live tab ${tab}`); }
       await page.reload();
-      await s.until(/başabaşın altında/);
+      await s.until(/kırılma ihtimali|ötesinde/);
       assert.equal(await page.inputValue("#pay"), "60");
+      assert.equal(await page.getAttribute("#hz button:nth-child(3)", "aria-pressed"), "true");
       await finish(s);
     }));
   });
@@ -133,9 +224,9 @@ test("storage recovers after the browser drops its connection", async () => {
     store.db.close();
     await store.update("x", (r) => { r.n += 10; });
     store.db.close();
-    return [store.persistent, second.n, (await store.recent(5)).map((r) => r.n), await store.recent(6)];
+    return [store.persistent, second.n, (await store.all()).map((r) => r.n)];
   });
-  assert.deepEqual(result, [true, 1, [11], []]);
+  assert.deepEqual(result, [true, 1, [11]]);
   await page.context().close();
 });
 
@@ -153,7 +244,7 @@ test("a mix of old and new files after a deploy repairs itself", async () => {
 
 test("no sample data or simulation from the design reached the site", () => {
   const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-  for (const name of ["index.html", "js/ui.js", "js/texts.js", "js/chart.js", "js/core.js", "js/feeds.js"]) {
+  for (const name of ["index.html", "js/ui.js", "js/texts.js", "js/chart.js", "js/core.js", "js/feeds.js", "js/karne.js", "js/book.js", "js/signals.js", "js/octo.js", "js/strength.js", "js/sound.js", "js/backup.js"]) {
     assert.doesNotMatch(read(name), /örnek|temsilî|45719|44786|console\.|TODO/i, name);
   }
 });

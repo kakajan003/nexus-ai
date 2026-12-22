@@ -38,9 +38,21 @@ export const messages = {
   ],
 };
 
+/** One-minute index candles: newest first, older than `after`, at most 100, only finished ones confirmed. */
+function restMinutes(q, now) {
+  const coin = q.get("instId").slice(0, 3), data = [];
+  let open = Math.min(Number(q.get("after")) - 60000, Math.floor(now / 60000) * 60000);
+  for (; data.length < 100 && open >= START; open -= 60000) {
+    const end = open + 60000, price = String(priceAt(coin, Math.min(end, now)));
+    data.push([String(open), price, price, price, price, end <= now ? "1" : "0"]);
+  }
+  return { code: "0", msg: "", data };
+}
+
 /** Answers like OKX: newest first, the recent endpoint reaches back 1,440 candles. */
 export function restCandles(url, now) {
   const q = new URL(url).searchParams, history = url.includes("history-candles");
+  if (url.includes("history-index-candles")) return restMinutes(q, now);
   const coin = q.get("instId").slice(0, 3);
   const current = Math.floor(now / CANDLE) * CANDLE;
   let t = Math.min(q.has("after") ? Number(q.get("after")) - CANDLE : current, history ? current - CANDLE : current);

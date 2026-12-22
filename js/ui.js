@@ -1,54 +1,26 @@
-import { CANDLE_MS, COINS, HORIZONS, LIVE, LIVE_FEEDS, PAYOUT, PROB, RULE_VERSION, SITE_VERSION, SOCKETS } from "./config.js";
-import { candleText, drawCandles, drawWeeks, sparkline, weekAt } from "./chart.js";
+import { stopLight, liveRecord } from "./book.js";
+import { candleText, drawCandles, sparkline } from "./chart.js";
+import { exportFile, importFile } from "./backup.js";
+import { CANDLE_MS, COINS, ENOUGH, HORIZONS, LIVE, LIVE_FEEDS, MAIN_HORIZON, OCTO, PAYOUT, RULE_VERSION, SILENT_VERSION, SITE_VERSION, SOCKETS, TRIAL } from "./config.js";
 import { Core } from "./core.js";
+import { $, colour, el, html, put, segment, show, text, tone } from "./dom.js";
 import { breakEven } from "./engine.js";
-import { NAMES, day, hhmm, longDay, money, num, pct } from "./format.js";
+import { NAMES, hhmm, longDay, money, num, pct } from "./format.js";
+import { buildKarne, renderKarne } from "./karne.js";
+import { LABELS } from "./signals.js";
+import { beep, unlockSound } from "./sound.js";
 import { openStore } from "./store.js";
-import { analysis, countdown, footline, why } from "./texts.js";
+import { analysis, countdown, footline, probLabel, tendencyLine, why } from "./texts.js";
 import { mayReload, reloadFresh } from "./update.js";
 
-const $ = (id) => document.getElementById(id);
-const screen = { chartCoin: "BTC", minutes: 5, analysisCoin: "BTC", record: "test", hoverX: null };
-let core, pastTest = null, events = null;
-
-/** Touches the page only when something changed, so a tap never lands on a replaced button. */
-const cache = new WeakMap();
-function put(node, key, value, apply) {
-  let seen = cache.get(node);
-  if (!seen) cache.set(node, seen = {});
-  if (seen[key] === value) return;
-  seen[key] = value;
-  apply(value);
-}
-const text = (node, value) => put(node, "text", value, (v) => { node.textContent = v; });
-const html = (node, value) => put(node, "html", value, (v) => { node.innerHTML = v; });
-const tone = (node, value) => put(node, "class", value, (v) => { node.className = v; });
-
-function el(tag, className = "", content = "") {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (content) node.textContent = content;
-  return node;
-}
+const screen = { chartCoin: "BTC", minutes: 5, analysisCoin: "BTC", hoverX: null };
+let core, pastTest = null;
 
 const TONES = { LONG: "up", SHORT: "dn" };
-const COLOURS = { LONG: "var(--up)", SHORT: "var(--dn)" };
-const colour = (word) => COLOURS[word] ?? "var(--mut)";
 const ARROWS = { LONG: "M22 32V13M14 20l8-8 8 8", SHORT: "M22 12v19M14 24l8 8 8-8", BEKLE: "M17 15v14M27 15v14" };
 const arrow = (word) => `<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="none" stroke="${colour(word)}" stroke-width="1.5"/><path d="${ARROWS[word]}" fill="none" stroke="${colour(word)}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-function segment(id, options, current, choose) {
-  const box = $(id);
-  const mark = () => { for (const b of box.children) b.setAttribute("aria-pressed", b.dataset.v === String(current())); };
-  box.replaceChildren(...options.map(([value, label]) => {
-    const b = el("button", "", label);
-    b.type = "button";
-    b.dataset.v = value;
-    b.addEventListener("click", () => { choose(value); mark(); });
-    return b;
-  }));
-  mark();
-}
+/** Only there can the button open an app. */
+const isPhone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
 // ---- fixed parts of the page ----
 
@@ -63,12 +35,13 @@ function buildCard(coin) {
   const card = el("article", "card pc");
   card.setAttribute("aria-label", `${NAMES[coin]} tahmini`);
   card.innerHTML = `<div class="row"><h2>${NAMES[coin]} <span class="mut" style="display:block;font-size:14px;font-weight:400;margin-top:3px">${coin}USDT vadeli</span></h2><span class="px" data-price>–</span></div>
-<div class="dir" data-dir><span data-arrow></span><b data-word role="status">BEKLE</b><span class="tag" data-trial>Deneme</span></div>
-<p class="why" data-why></p><div class="cd" data-cd></div>
-<div class="nums"><div><b data-prob>–</b><span data-problabel>Olasılık</span></div><div><b data-past>–</b><span data-pastlabel>Geçmiş isabet</span></div><div><b>–</b><span>Canlı kayıt, karne henüz kurulmadı</span></div></div>
+<div class="dir" data-dir><span data-arrow></span><b data-word role="status">BEKLE</b><span class="tag" data-label hidden></span></div>
+<p class="tend" data-tend hidden></p><p class="why" data-why></p><div class="cd" data-cd></div>
+<div class="act" data-act hidden><button type="button" class="go" data-mexc>MEXC’i aç</button><button type="button" data-took>Bu işlemi açtım</button></div>
+<div class="nums"><div><b data-prob>–</b><span data-problabel>Olasılık</span></div><div><b data-past>–</b><span data-pastlabel>Geçmiş isabet</span></div><div><b data-live>–</b><span data-livelabel>Canlı isabet</span></div></div>
 <div class="h3" role="group" aria-label="${NAMES[coin]} üç süre"></div><p class="sm mut" data-foot></p>`;
   const parts = { card, small: {} };
-  for (const name of ["price", "dir", "arrow", "word", "trial", "why", "cd", "prob", "problabel", "past", "pastlabel", "foot"]) {
+  for (const name of ["price", "dir", "arrow", "word", "label", "tend", "why", "cd", "act", "mexc", "took", "prob", "problabel", "past", "pastlabel", "live", "livelabel", "foot"]) {
     parts[name] = card.querySelector(`[data-${name}]`);
   }
   for (const h of HORIZONS) {
@@ -79,7 +52,48 @@ function buildCard(coin) {
     card.querySelector(".h3").append(b);
     parts.small[h] = { button: b, word: b.querySelector("b"), prob: b.querySelector("span") };
   }
+  parts.mexc.hidden = !isPhone;
+  parts.mexc.addEventListener("click", openMexc);
+  parts.took.addEventListener("click", () => {
+    const { record } = core.view(coin), { horizon } = core.settings;
+    if (!record) return;
+    if (record.trades.some((t) => t.horizon === horizon)) core.cancelTrade(record.id, horizon); else core.openTrade(record.id, horizon);
+    render();
+  });
   return parts;
+}
+
+const TAGLINES = { 10: "Çabuk giriş ister", 30: "Ana süre", 60: "En zayıf" };
+
+/** Opens the app and nothing else: no direction and no amount leave this page. */
+function openMexc() {
+  if (core.settings.mexcReady) location.href = "shortcuts://run-shortcut?name=MEXC";
+  else $("mexc").showModal();
+}
+
+function buildSettings() {
+  const say = (message) => { $("smsg").textContent = message; };
+  const sound = $("sound");
+  sound.checked = core.settings.sound;
+  sound.addEventListener("change", () => {
+    core.change({ sound: sound.checked });
+    if (sound.checked) { unlockSound(); setTimeout(() => beep(`test ${Date.now()}`, 1), 150); }
+    say(sound.checked ? "Ses açık. Telefonun sessiz modundaysa duyulmaz." : "Ses kapalı.");
+  });
+  $("export").addEventListener("click", async () => {
+    try { say(await exportFile(core)); } catch { say("Kayıtlar okunamadı."); }
+  });
+  $("import").addEventListener("change", async ({ target }) => {
+    const [file] = target.files;
+    if (!file) return;
+    try { say(await importFile(core, file)); } catch { say("Kayıtlar yazılamadı."); }
+    target.value = "";
+    render();
+  });
+  $("mexchelp").hidden = !isPhone;
+  $("mexchelp").addEventListener("click", () => $("mexc").showModal());
+  $("mexcno").addEventListener("click", () => $("mexc").close());
+  $("mexcyes").addEventListener("click", () => { core.change({ mexcReady: true }); $("mexc").close(); openMexc(); });
 }
 
 const market = {}, cards = {}, horizonButtons = {};
@@ -90,7 +104,7 @@ function build() {
   $("hz").replaceChildren(...HORIZONS.map((h) => {
     const b = horizonButtons[h] = el("button");
     b.type = "button";
-    b.append(el("b", "", `${h} dk`), el("small", "", h === HORIZONS[0] ? "Ana sinyal" : "Deneme"));
+    b.append(el("b", "", `${h} dk`), el("small", "", TAGLINES[h]));
     b.addEventListener("click", () => chooseHorizon(h));
     return b;
   }));
@@ -98,7 +112,8 @@ function build() {
   segment("ca", coins, () => screen.chartCoin, (v) => { screen.chartCoin = v; drawChart(); });
   segment("ct", [[5, "5 dk"], [15, "15 dk"]], () => screen.minutes, (v) => { screen.minutes = v; drawChart(); });
   segment("aa", coins, () => screen.analysisCoin, (v) => { screen.analysisCoin = v; render(); });
-  segment("kt", [["test", "Geçmiş test"], ["live", "Canlı"]], () => screen.record, (v) => { screen.record = v; renderRecord(); });
+  buildKarne(core, () => pastTest);
+  buildSettings();
   for (const [button, panel] of [["bstat", "psrc"], ["bset", "pset"]]) {
     $(button).addEventListener("click", () => {
       $(panel).hidden = !$(panel).hidden;
@@ -107,7 +122,7 @@ function build() {
   }
   const pay = $("pay");
   Object.assign(pay, { min: PAYOUT.min, max: PAYOUT.max, value: core.settings.payout });
-  pay.addEventListener("input", () => { core.change({ payout: Number(pay.value) }); renderPayout(); render(); renderRecord(); });
+  pay.addEventListener("input", () => { core.change({ payout: Number(pay.value) }); renderPayout(); render(); });
   const chart = $("cv");
   const hover = (e) => { screen.hoverX = e.clientX - chart.getBoundingClientRect().left; drawChart(); };
   chart.addEventListener("pointermove", hover);
@@ -115,14 +130,13 @@ function build() {
   chart.addEventListener("pointerleave", () => { screen.hoverX = null; drawChart(); });
   new ResizeObserver(() => drawChart()).observe(chart);
   $("reload").addEventListener("click", () => { $("reload").disabled = true; reloadFresh(); });
-  $("ver").textContent = `Kural ${RULE_VERSION}, site ${SITE_VERSION}.`;
+  $("ver").textContent = `Kural ${RULE_VERSION}, sessiz kural ${SILENT_VERSION}, site ${SITE_VERSION}.`;
   renderPayout();
 }
 
 function chooseHorizon(horizon) {
   core.change({ horizon });
   render();
-  renderRecord();
 }
 
 function renderPayout() {
@@ -153,55 +167,106 @@ function rail(view) {
   return `<div class="rail"><span class="up" style="left:0">LONG bölgesi</span><span class="dn" style="right:0">SHORT bölgesi</span><div class="t"></div><i style="left:${at.toFixed(1)}%"></i><em style="left:0">${money(view.coin, levels.down)}</em><em style="right:0">${money(view.coin, levels.up)}</em></div>`;
 }
 
+function clockBlock(view) {
+  const clock = countdown(view);
+  if (!clock) return "";
+  const { label, value, fill, zones, at } = clock, width = (x) => (Math.max(0, Math.min(1, x)) * 100).toFixed(1);
+  const bar = zones ? `<div class="zones">${zones.map((z) => `<span style="flex:${z.share}"${z.on ? ' class="on"' : ""}>${pct(z.prob)}</span>`).join("")}<i style="left:${width(at)}%"></i></div>`
+    : fill === undefined ? "" : `<div class="bar"><i style="width:${width(fill)}%;background:var(--${clock.tone})"></i></div>`;
+  return `<div class="row"><span class="mut">${label}</span><b${clock.tone === "amb" ? ' class="amb"' : ""}>${value}</b></div>${bar}`;
+}
+
+function renderNumbers(c, view) {
+  const { horizon, strong } = view, past = pastTest?.horizons[horizon];
+  text(c.prob, pct(view.prob));
+  text(c.problabel, probLabel(view));
+  const total = past && (strong === null ? past.total : past[strong ? "strong" : "normal"]);
+  text(c.past, total ? pct(total.won / (total.won + total.lost) * 100, 1) : "–");
+  text(c.pastlabel, total ? `Geçmiş isabet, ${strong === null ? "" : `${LABELS[strong]}, `}${num(total.won + total.lost + total.tied)} sinyal` : "Geçmiş isabet");
+  const live = liveNumbers(horizon).research;
+  text(c.live, live.settled >= ENOUGH ? pct(live.rate, 1) : "–");
+  text(c.livelabel, live.settled >= ENOUGH ? `Canlı isabet, ${num(live.settled)} sinyal` : `Canlı isabet, ${live.settled}/${ENOUGH} kayıt`);
+}
+
+let counted = { key: "" };
+/** The live numbers of one horizon; counted again only after the book changed. */
+function liveNumbers(horizon) {
+  const key = `${core.bookVersion}|${horizon}`;
+  if (counted.key !== key) counted = { key, value: liveRecord([...core.book.values()], horizon) };
+  return counted.value;
+}
+
 function renderCard(view) {
-  const c = cards[view.coin], { word, horizon } = view;
+  const c = cards[view.coin], { word, horizon, record, state } = view;
   text(c.price, money(view.coin, view.price));
   tone(c.dir, `dir ${TONES[word] ?? "mut"}${view.dimmed ? " off" : ""}`);
   html(c.arrow, arrow(word));
   text(c.word, word);
-  c.trial.hidden = horizon === HORIZONS[0];
+  show(c.label, view.strong !== null && state !== "ARMED");
+  text(c.label, LABELS[view.strong] ?? "");
+  tone(c.label, `tag${view.strong ? " strong" : ""}`);
+  const lean = ["WAIT", "ARMED"].includes(state) ? tendencyLine(view) : "";
+  show(c.tend, lean !== "");
+  text(c.tend, lean);
   const reason = why(view);
   put(c.why, "why", `${reason.tone}|${reason.lead}|${reason.text}`, () => {
     c.why.replaceChildren(...(reason.tone ? [el("b", reason.tone, reason.lead), reason.text.slice(reason.lead.length)] : [reason.text]));
   });
-  const clock = countdown(view);
-  const bar = clock?.fill === undefined ? "" : `<div class="bar"><i style="width:${(Math.max(0, Math.min(1, clock.fill)) * 100).toFixed(1)}%;background:var(--${clock.tone})"></i></div>`;
-  const count = clock ? `<div class="row"><span class="mut">${clock.label}</span><b${clock.tone === "amb" ? ' class="amb"' : ""}>${clock.value}</b></div>${bar}` : "";
-  html(c.cd, (view.record && !view.gated ? "" : rail(view)) + count);
-  const quiet = ["LOADING", "STALE"].includes(view.state);
-  text(c.prob, quiet ? "–" : pct(PROB[horizon]));
-  text(c.problabel, view.gated || PROB[horizon] <= breakEven(core.settings.payout) ? "Olasılık, başabaşın altında" : "Olasılık");
-  const total = pastTest?.horizons[horizon].total;
-  text(c.past, total ? pct(total.won / (total.won + total.lost) * 100, 1) : "–");
-  text(c.pastlabel, total ? `Geçmiş isabet, ${num(total.won + total.lost + total.tied)} sinyal` : "Geçmiş isabet");
+  html(c.cd, (record && !view.gated && state !== "EVENT" ? "" : rail(view)) + clockBlock(view));
+  const trade = record?.trades.find((t) => t.horizon === horizon), canEnter = state === "SIGNAL" && !view.gated && !view.stale;
+  const canTell = record && !view.gated && ["SIGNAL", "LATE"].includes(state) && !trade?.result;
+  show(c.act, Boolean((canEnter && isPhone) || canTell));
+  show(c.mexc, canEnter && isPhone);
+  show(c.took, Boolean(canTell));
+  text(c.took, trade ? "Kaydedildi, geri al" : "Bu işlemi açtım");
+  renderNumbers(c, view);
   text(c.foot, footline(view));
   for (const h of HORIZONS) {
     const small = c.small[h], other = h === horizon ? view : core.view(view.coin, h);
     text(small.word, other.word);
     small.word.style.color = colour(other.word);
     small.word.className = other.dimmed ? "off" : "";
-    text(small.prob, quiet ? "–" : pct(PROB[h]));
+    text(small.prob, pct(other.prob));
     small.button.setAttribute("aria-pressed", String(h === horizon));
   }
 }
 
-const SILENT = [
-  ["Likidite", "Likidasyon patlaması ve tek borsa kırılımı."], ["Emir defteri", "İşlem görmeden çekilen büyük duvarlar."],
-  ["Türevler", "Açık pozisyon, yorgunluk ve spot farkı."], ["Haber", "Takvim ve başlıklar, yalnızca uyarı."],
-];
-const silentRows = SILENT.map(([name, about]) => `<div class="det"><h3>${name} <span class="tag">Sessiz</span></h3><span class="o mut">–</span><p class="sm mut">${about} Sınav kaydı 0/300.</p></div>`).join("");
+const laterRow = `<div class="det"><h3>Kim itiyor? <span class="tag">Sıradaki aşama</span></h3><span class="o mut">–</span><p class="sm mut">Büyük cüzdan, likidasyon, açık pozisyon ve sahte emir izleri. Henüz kurulmadı.</p></div>`;
 const tick = (ok) => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="${ok ? "#22c985" : "#92949e"}" stroke-width="2.2" stroke-linecap="round" role="img" aria-label="${ok ? "tuttu" : "tutmadı"}"><path d="${ok ? "m4 11 4 4 8-9" : "M5 10h10"}"/></svg>`;
+const percent = (x) => Math.max(0, Math.min(100, x || 0)).toFixed(0);
+
+function silentRow(view) {
+  const note = view.provisional?.note, score = note?.score ?? null;
+  const words = score === null ? "Şu an ölçülemiyor." : `Mum şimdi kapansa skoru ${num(score, 2)} olurdu, sınırı ${num(OCTO.threshold, 2)}. ${note.pass ? `Sinyal verirdi: ${note.side}.` : "Sinyal vermezdi."}`;
+  const { silent } = liveNumbers(view.horizon);
+  return `<div class="det"><h3>Ahtapot <span class="tag">Sessiz</span></h3><span class="o mut">${note?.pass ? note.side : "–"}</span><p class="sm mut">${words} Canlı kaydı: ${num(silent.settled)} biten sinyal.</p><div class="bar"><i style="width:${percent(score / OCTO.threshold * 50)}%"></i><u style="left:50%"></u></div></div>`;
+}
 
 function renderAnalysis(view) {
-  const a = analysis(view);
-  const rows = a ? a.rows.map((r) => `<div class="det"><h3>${r.name}</h3><span class="o" style="color:${colour(r.out)}">${r.out}</span><p class="sm mut">${r.text}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.fill || 0)).toFixed(0)}%"></i><u style="left:${r.mark.toFixed(1)}%"></u></div></div>`).join("")
+  const a = analysis(view), quiet = ["LOADING", "STALE"].includes(view.state);
+  const rows = a ? a.rows.map((r) => `<div class="det"><h3>${r.name}</h3><span class="o" style="color:${r.out === "GÜÇLÜ" ? "var(--vio)" : colour(r.out)}">${r.out}</span><p class="sm mut">${r.text}</p><div class="bar"><i style="width:${percent(r.fill)}%"></i><u style="left:${r.mark.toFixed(1)}%"></u></div></div>`).join("")
     : `<p>${view.state === "LOADING" ? "Geçmiş mumlar yükleniyor." : "Veri eski, analiz durdu."}</p>`;
-  html($("dets"), `<p class="grp">Karar verenler, geçmişte ölçüldü. Beyaz çizgi gereken eşik.</p>${rows}<p class="grp gap">Dinleyenler, sinyali etkilemez. Henüz kurulmadı.</p>${silentRows}`);
+  html($("dets"), `<p class="grp">Karar verenler, geçmişte ölçüldü. Beyaz çizgi gereken eşik.</p>${rows}<p class="grp gap">Dinleyenler, sinyali etkilemez.</p>${quiet ? "" : silentRow(view)}${laterRow}`);
   const checks = a?.checks ?? [], met = checks.filter(([, ok]) => ok).length;
   const streak = pastTest?.horizons[view.horizon].longestLosingStreak;
   html($("cons"), `<h3>${NAMES[view.coin]} kararı</h3><p class="big${view.dimmed ? " off" : ""}" style="color:${colour(view.word)}">${view.word}</p><p class="mut sm">${a ? `${met}/5 şart tuttu. Hepsi gerekir, çoğunluk yetmez.` : "Şartlar şu an ölçülemiyor."}</p>`
     + `<ul class="chk">${checks.map(([name, ok]) => `<li>${tick(ok)}<span>${name}</span></li>`).join("")}</ul>`
     + (view.record && streak ? `<p class="sm mut" style="border-top:1px solid var(--line);padding-top:12px">Aleyhte: kural geçmişte ${view.horizon} dakikada en uzun ${num(streak)} kez üst üste yanıldı.</p>` : ""));
+}
+
+function renderLight() {
+  const light = stopLight([...core.book.values()], core.settings.payout), node = $("light");
+  show(node, light.state !== "go");
+  tone(node, `card note ${light.state}`);
+  text(node, light.state === "stop" ? `Son ${TRIAL} canlı sinyalde isabet ${pct(light.rate)}, başabaşın altında. İşlem açma.`
+    : `Deneme dönemi ${light.n}/${TRIAL}. Dolana kadar parasız izle.`);
+}
+
+/** One tone for "get ready", two for a signal that can be entered. */
+function ring(view) {
+  if (!core.settings.sound || view.gated || view.stale) return;
+  if (view.state === "ARMED") beep(`ready ${view.coin} ${Math.floor(view.now / CANDLE_MS)}`, 1);
+  if (view.state === "SIGNAL") beep(view.record.id, 2);
 }
 
 const TAGS = { Bağlı: "ok", Yavaş: "warn", Yedek: "warn", Bağlanıyor: "", Kapalı: "" };
@@ -214,9 +279,9 @@ function renderSources() {
   const rows = SOCKETS.map(({ id, label }) => {
     const live = LIVE_FEEDS.includes(id), status = live ? state(id) : "Kapalı";
     const age = live ? sockets[id].age() : Infinity;
-    return [label, ROLES[id] ?? "dedektifler kurulunca açılacak", Number.isFinite(age) ? `${num(age / 1000, 1)} sn` : "", status];
+    return [label, ROLES[id] ?? "“Kim itiyor?” kurulunca açılacak", Number.isFinite(age) ? `${num(age / 1000, 1)} sn` : "", status];
   });
-  rows.push(["Ekonomik takvim", "uyarı", "", events ? "Bağlı" : "Bağlanıyor"]);
+  rows.push(["Ekonomik takvim", "haber saatinde sinyali kapatır", "", core.events ? "Bağlı" : "Bağlanıyor"]);
   if (!$("psrc").hidden) {
     html($("src"), rows.map(([name, role, age, status]) => `<span>${name} <span class="mut sm">${role}</span></span><span class="mut sm">${age}</span><span class="tag ${TAGS[status] ?? "bad"}">${status}</span>`).join(""));
   }
@@ -239,9 +304,12 @@ function render() {
     const view = core.view(coin);
     renderMarket(view);
     renderCard(view);
+    ring(view);
     if (coin === screen.analysisCoin) renderAnalysis(view);
   }
   renderSources();
+  put($("light"), "book", `${core.bookVersion}|${core.settings.payout}`, renderLight);
+  renderKarne(core, pastTest);
 }
 
 function drawChart() {
@@ -258,48 +326,27 @@ function drawChart() {
   if (chosen) text($("ctip"), candleText(coin, chosen));
 }
 
-// ---- events and past record ----
+// ---- events ----
 
 function renderEvents() {
-  const cardsList = (events?.events ?? []).filter((e) => e.timeMs > core.feeds.now()).sort((a, b) => a.timeMs - b.timeMs).slice(0, 6).map((e) => {
-    const card = el("div", "card"), list = el("ul"), row = el("div", "row");
+  const now = core.feeds.now(), known = core.events ?? [];
+  const next = known.filter((e) => e.timeMs > now - LIVE.eventMs).sort((a, b) => a.timeMs - b.timeMs).slice(0, 6);
+  const cardsList = next.map((e) => {
+    const card = el("div", "card"), list = el("ul"), row = el("div", "row"), shut = e.timeMs - now <= LIVE.eventMs;
     list.append(...e.lines.map((line) => el("li", "", line)));
-    row.append(el("span", "tag", `Etki ${e.impact.toLocaleLowerCase("tr-TR")}`), el("span", "sm mut", e.coins.join(" ve ")));
+    row.append(el("span", `tag${shut ? " warn" : ""}`, shut ? "Şu an sinyal kapalı" : `Etki ${e.impact.toLocaleLowerCase("tr-TR")}`), el("span", "sm mut", e.coins.join(" ve ")));
     card.append(el("h3", "", e.title), el("p", "mut sm", `${longDay(e.timeMs)}, ${hhmm(e.timeMs)}`), ...(e.lines.length ? [list] : []), row);
     return card;
   });
+  if (core.events && !next.length) {
+    const card = el("div", "card");
+    card.append(el("h3", "", "Takvim bitti"), el("p", "sm mut", "Listede ileri tarihli olay kalmadı. Yenilenene kadar haber saatleri sinyali kapatmaz."));
+    cardsList.push(card);
+  }
   const news = el("div", "card"), row = el("div", "row");
   row.append(el("span", "tag", "Kaynak bekliyor"));
   news.append(el("h3", "", "ETF ve kripto haberleri"), el("p", "sm mut", "Ücretsiz ve güvenilir bir haber kaynağı bağlanınca burada saat, kaynak ve etki etiketiyle listelenecek."), row);
   $("ev").replaceChildren(...cardsList, news);
-}
-
-const rate = ({ won, lost }, digits = 1) => pct(won / (won + lost) * 100, digits);
-
-function renderRecord() {
-  const h = core.settings.horizon, left = $("kl"), right = $("kr");
-  if (screen.record === "live") {
-    left.innerHTML = `<p class="mut">Canlı isabet, ${h} dk</p><p class="big">–</p><p class="sm mut">Canlı karne henüz kurulmadı. Sinyaller şimdiden sonucu belli olmadan bu telefona kaydediliyor.</p>`;
-    right.innerHTML = '<h3>Güvenilir sayı için ilerleme</h3><p class="sm mut" style="margin:6px 0 14px">Gerçek isabeti %60 olan bir kuralı başabaştan ayırmak için yaklaşık 370 bağımsız tahmin gerekir.</p><p class="sm mut">– / 370</p>';
-    return;
-  }
-  if (!pastTest) { left.textContent = right.textContent = "Geçmiş test yükleniyor."; return; }
-  const p = pastTest.horizons[h], { total, coins, weekly } = p, be = breakEven(core.settings.payout);
-  const days = Math.floor((pastTest.toMs - pastTest.fromMs) / 86400000);
-  left.innerHTML = `<p class="mut">Geçmiş test isabeti, ${h} dk</p><p class="big">${rate(total)}</p><p class="sm mut">${num(days)} gün, ${day(pastTest.fromMs)} ile ${day(pastTest.toMs)} arası.</p>`
-    + `<div class="kv"><div><b>${num(total.won + total.lost + total.tied)}</b><span>Toplam tahmin${total.tied ? `, ${num(total.tied)} berabere` : ""}</span></div><div><b>${num(total.won)} / ${num(total.lost)}</b><span>Doğru / yanlış</span></div>`
-    + COINS.map((c) => `<div><b>${rate(coins[c])}</b><span>${NAMES[c]}</span></div>`).join("")
-    + `</div><div class="nums gap">${HORIZONS.map((x) => `<div><b>${rate(pastTest.horizons[x].total)}</b><span>${x} dk</span></div>`).join("")}</div>`;
-  right.innerHTML = `<h3>Haftalık isabet, ${h} dk</h3><svg id="wk" role="img" aria-label="Haftalık isabet grafiği"></svg><p class="tip" id="wt" style="margin-top:4px">Bir haftaya dokun, ayrıntısını gör.</p><details><summary>Tablo olarak göster</summary><table><tr><th>Hafta başı</th><th>İsabet</th><th>Doğru / toplam</th></tr>${weekly.map((w) => `<tr><td>${day(w.startMs)}</td><td>${rate(w)}</td><td>${num(w.won)} / ${num(w.won + w.lost)}</td></tr>`).join("")}</table></details>`;
-  const svg = $("wk");
-  const choose = (e) => {
-    const i = weekAt(svg, weekly, e.clientX - svg.getBoundingClientRect().left), w = weekly[i];
-    $("wt").textContent = `${day(w.startMs)} haftası ${rate(w)}, ${num(w.won + w.lost)} tahminin ${num(w.won)} tanesi doğru`;
-    drawWeeks(svg, weekly, be, i);
-  };
-  svg.addEventListener("pointerdown", choose);
-  svg.addEventListener("pointermove", choose);
-  new ResizeObserver(() => drawWeeks(svg, weekly, be)).observe(svg);
 }
 
 // ---- page life ----
@@ -333,20 +380,26 @@ async function keepAwake() {
 
 export async function main() {
   core = new Core({ store: await openStore(), onStuck: reloadStuck });
+  loadFile("data/events.json", (e) => { core.events = e.events; renderEvents(); });
   await core.start();
   build();
   render();
-  renderRecord();
   renderEvents();
-  loadFile("data/performance.json", (p) => { pastTest = p; render(); renderRecord(); });
-  loadFile("data/events.json", (e) => { events = e; renderEvents(); });
+  loadFile("data/performance.json", (p) => { pastTest = p; render(); });
   setInterval(render, 250);
   setInterval(drawChart, 500);
   setInterval(renderEvents, 60000);
   checkVersion();
   setInterval(checkVersion, LIVE.versionCheckMs);
   let touched = false;
-  document.addEventListener("click", () => { if (!touched) { touched = true; keepAwake(); } });
+  document.addEventListener("click", () => {
+    if (core.settings.sound) unlockSound();
+    if (touched) return;
+    touched = true;
+    keepAwake();
+    // Asks the browser not to throw the records away when space runs low.
+    navigator.storage?.persist?.().catch(() => {});
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     core.resume();

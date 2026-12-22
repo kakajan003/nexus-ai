@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Core } from "../js/core.js";
+import { checkRecord } from "../js/book.js";
 import { MemoryStore } from "../js/store.js";
 import { why } from "../js/texts.js";
-import { loadExpected } from "../tools/dataset.mjs";
-import { market } from "./market.mjs";
+import { loadExpected, loadHistory, loadOctoExpected } from "../tools/dataset.mjs";
+import { market, priceAt } from "./market.mjs";
 import { VirtualWorld } from "./virtual.mjs";
 
 const END = market.BTC.at(-1).t + 300000;
@@ -12,15 +13,22 @@ const DAY = 86400000;
 const RESULT = { 1: "won", "-1": "lost", 0: "tie" };
 const expected = loadExpected().filter((e) => e.valid === "1")
   .map((e) => ({ ...e, id: `core-1.0.0|${e.coin}|${Number(e.openTimeMs) + 300000}`, closeTime: Number(e.openTimeMs) + 300000 }));
-const between = (from, to) => expected.filter((e) => e.closeTime > from && e.closeTime <= to);
+const between = (from, to, list = expected) => list.filter((e) => e.closeTime > from && e.closeTime <= to);
+const silent = loadOctoExpected().filter((e) => e.signal === "1")
+  .map((e) => ({ ...e, id: `octo-2.0.0|${e.coin}|${Number(e.openTimeMs) + 300000}`, closeTime: Number(e.openTimeMs) + 300000 }));
+const labels = new Map(loadHistory().filter((r) => r.rule === "core").map((r) => [`core-1.0.0|${r.coin}|${r.closeTime}`, r.strong === "1"]));
 
-const start = async (world, store = new MemoryStore()) => {
-  const core = new Core({ env: world.env, store });
+const start = async (world, store = new MemoryStore(), more = {}) => {
+  const core = new Core({ env: world.env, store, ...more });
+  core.events = [];
   await core.start();
   return core;
 };
+const ofRule = (store, name) => [...store.signals.values()].filter((r) => r.ruleVersion.startsWith(name));
 
-test("the last 24 hours lock exactly the expected signals, once each, with the expected results", async () => {
+const HORIZONS = [10, 30, 60], LADDER = [15, 30, 60, 120, 180, 300];
+
+test("the last 24 hours lock exactly the expected signals of both rules, once each, with label and results", async () => {
   const from = END - DAY, to = END - 1000;
   const world = new VirtualWorld(from + 1000), store = new MemoryStore();
   let adds = 0;
@@ -31,22 +39,70 @@ test("the last 24 hours lock exactly the expected signals, once each, with the e
   await world.runTo(to, () => {
     if (world.time % 5000 === 0) for (const coin of ["BTC", "ETH"]) states.add(core.view(coin).state);
   });
-  const locked = [...store.signals.values()];
-  const live = locked.filter((r) => r.closeTime > from);
-  assert.deepEqual(live.map((r) => r.id).sort(), between(from, to).map((e) => e.id).sort());
-  assert.ok(live.length > 5);
-  assert.ok(live.every((r) => !r.late && r.lockedAt - r.closeTime < 3000));
-  assert.equal(adds, locked.length);
+  const locked = ofRule(store, "core"), notes = ofRule(store, "octo");
+  const live = (list) => list.filter((r) => r.closeTime > from);
+  assert.deepEqual(live(locked).map((r) => r.id).sort(), between(from, to).map((e) => e.id).sort());
+  assert.deepEqual(live(notes).map((r) => r.id).sort(), between(from, to, silent).map((e) => e.id).sort());
+  assert.ok(live(locked).length > 5 && live(notes).length > 2);
+  assert.ok([...live(locked), ...live(notes)].every((r) => !r.late && r.lockedAt - r.closeTime < 3000));
+  assert.equal(adds, store.signals.size);
   for (const r of locked) {
     const e = expected.find((x) => x.id === r.id);
     assert.equal(r.side, e.side);
+    assert.equal(r.strong, labels.get(r.id), `${r.id} label`);
     assert.ok(Math.abs(r.inputs.ext - e.ext) < 0.00001 && Math.abs(r.inputs.volRatio - e.volRatio) < 0.0001, r.id);
   }
-  for (const r of live) {
-    const e = expected.find((x) => x.id === r.id);
-    for (const h of [10, 30, 60]) if (r.h[h].exitTime + 3000 < to) assert.equal(r.h[h].result, RESULT[e[`r${h}`]], `${r.id} ${h}`);
+  for (const r of notes) {
+    const e = silent.find((x) => x.id === r.id);
+    assert.ok(r.side === e.side && Math.abs(r.inputs.score - e.score) < 0.0001, r.id);
+  }
+  for (const r of live([...locked, ...notes])) {
+    const e = [...expected, ...silent].find((x) => x.id === r.id);
+    for (const h of HORIZONS) {
+      if (r.h[h].exitTime + 3000 < to) assert.equal(r.h[h].result, RESULT[e[`r${h}`]], `${r.id} ${h}`);
+      for (const s of LADDER) {
+        const at = r.closeTime + s * 1000, end = at + h * 60000;
+        if (end + 3000 >= to) continue;
+        const move = (priceAt(r.coin, end) - priceAt(r.coin, at)) * (r.side === "LONG" ? 1 : -1);
+        assert.equal(r.ladder[s].h[h], RESULT[Math.sign(move)], `${r.id} ${h} after ${s} s`);
+      }
+    }
   }
   assert.deepEqual([...states].sort(), ["ARMED", "LATE", "LOADING", "RESULT", "SIGNAL", "WAIT"]);
+});
+
+test("a first visit writes down the last day as late signals and settles them from minute candles", async () => {
+  const now = END - 7200000 + 90000, world = new VirtualWorld(now), store = new MemoryStore();
+  const core = await start(world, store);
+  await world.runTo(now + 60000);
+  const from = now - DAY + 15000;
+  assert.deepEqual(ofRule(store, "core").filter((r) => r.closeTime > from).map((r) => r.id).sort(), between(from, now).map((e) => e.id).sort());
+  assert.deepEqual(ofRule(store, "octo").filter((r) => r.closeTime > from).map((r) => r.id).sort(), between(from, now, silent).map((e) => e.id).sort());
+  for (const r of [...store.signals.values()]) {
+    const e = [...expected, ...silent].find((x) => x.id === r.id);
+    assert.equal(r.late, r.lockedAt > r.closeTime + 300000);
+    for (const h of HORIZONS) if (r.h[h].exitTime < now) assert.deepEqual([r.h[h].result, r.h[h].resolvedBy], [RESULT[e[`r${h}`]], "okx-1m"], `${r.id} ${h}`);
+    if (r.h[60].exitTime < now - 300000) assert.deepEqual([r.ladder[15].h[10], r.ladder[60].h[10] === "unresolved"], ["unresolved", false]);
+  }
+  assert.equal(core.book.size, store.signals.size);
+});
+
+test("the silent rule can say anything: no decision, no record and no card changes", async () => {
+  const days = async (silentRule) => {
+    const world = new VirtualWorld(close - 3700000), store = new MemoryStore(), seen = [];
+    const core = await start(world, store, silentRule ? { silentRule } : {});
+    await world.runTo(close + 900000, () => {
+      if (world.time % 10000) return;
+      const { state, word, prob, record, tendency } = core.view(coin);
+      seen.push(JSON.stringify([world.time, state, word, prob, record?.id, tendency]));
+    });
+    return [seen, JSON.stringify(ofRule(store, "core")), ofRule(store, "octo").length];
+  };
+  const shout = (candles, i) => ({ openTime: candles[i].t, close: 1, S: 9, sigma: 1, push: 1, side: "LONG", arms: {}, score: 9, candidate: true, pass: true });
+  const [normal, loud, mute] = await Promise.all([days(), days(shout), days(() => null)]);
+  assert.ok(loud[2] > normal[2] && mute[2] === 0);
+  assert.deepEqual(loud.slice(0, 2), normal.slice(0, 2));
+  assert.deepEqual(mute.slice(0, 2), normal.slice(0, 2));
 });
 
 const signal = between(END - DAY, END - 7200000)[0];
@@ -65,16 +121,96 @@ test("a reload keeps the open signal, and a second tab does not add another", as
   assert.equal(after.h[10].result, RESULT[signal.r10]);
 });
 
-test("a page that slept through the close shows LATE, never SIGNAL, and does not invent a result", async () => {
+test("a page that woke up after the entry window shows LATE, never SIGNAL, and finds the real entry and result", async () => {
   const world = new VirtualWorld(close - 120000);
   const core = await start(world);
   await world.runTo(close - 100000);
-  world.sleep(300000);
+  world.sleep(420000);
   const seen = new Set();
   await world.runTo(close + 11 * 60000, () => seen.add(core.view(coin).state));
   assert.ok(seen.has("LATE") && !seen.has("SIGNAL"));
   const record = core.records.get(signal.id);
-  assert.deepEqual([record.late, record.p0, record.h[10].result], [true, null, "unresolved"]);
+  assert.deepEqual([record.late, record.src, record.p0, record.h[10].result, record.h[10].resolvedBy],
+    [true, "okx-1m", priceAt(coin, close), RESULT[signal.r10], "okx-1m"]);
+});
+
+test("a page that woke up inside the window shows what an entry is worth now", async () => {
+  const world = new VirtualWorld(close - 120000);
+  const core = await start(world);
+  await world.runTo(close - 100000);
+  world.sleep(300000);
+  await world.runTo(close + 210000);
+  const at = (h) => core.view(coin, h);
+  assert.deepEqual([at(10).state, at(30).state, at(30).zone.k, at(10).stillOpen[0]], ["LATE", "SIGNAL", 2, 30]);
+  assert.equal(why(at(10)).text, "10 dakika için geç, 30 dakika hâlâ açık.");
+  assert.equal(core.records.get(signal.id).late, false);
+});
+
+test("a calendar event within 30 minutes shuts the signal, counts it apart, and says so before the close", async () => {
+  const world = new VirtualWorld(close - 60000), store = new MemoryStore();
+  const core = new Core({ env: world.env, store });
+  await core.start();
+  await world.runTo(close - 56000);
+  assert.equal(core.view(coin).state !== "LOADING" && core.events, null);
+  core.events = [{ timeMs: close + 20 * 60000, title: "Deneme olayı", coins: ["BTC", "ETH"], lines: [] }];
+  await world.runTo(close - 30000);
+  assert.match(why(core.view(coin)).text, /^Haber saati: Deneme olayı, \d\d:\d\d\. Yarım saat/);
+  await world.runTo(close + 5000);
+  const view = core.view(coin);
+  assert.deepEqual([view.state, view.word, view.prob], ["EVENT", "BEKLE", null]);
+  assert.deepEqual([core.book.get(signal.id).event, store.signals.get(signal.id).gated.title], [true, "Deneme olayı"]);
+  core.openTrade(signal.id, 10);
+  assert.equal(core.records.get(signal.id).trades.length, 0);
+  await world.runTo(close + 301000);
+  assert.notEqual(core.view(coin).state, "EVENT");
+});
+
+test("no signal is opened before the calendar is there, but a missing calendar stops it for five seconds only", async () => {
+  const world = new VirtualWorld(close + 1000), store = new MemoryStore();
+  const core = new Core({ env: world.env, store });
+  await core.start();
+  await world.runTo(close + 5500);
+  assert.equal(store.signals.size, 0);
+  await world.runTo(close + 8000);
+  assert.equal(core.view(coin).state, "SIGNAL");
+});
+
+test("the user's trade is stored, can be taken back, settles on its own exit and survives a reload", async () => {
+  const world = new VirtualWorld(close - 60000), store = new MemoryStore();
+  const core = await start(world, store);
+  await world.runTo(close + 42000);
+  core.openTrade(signal.id, 10);
+  core.openTrade(signal.id, 10);
+  core.openTrade(signal.id, 30);
+  core.cancelTrade(signal.id, 30);
+  await world.runTo(close + 45000);
+  assert.deepEqual(store.signals.get(signal.id).trades.map((t) => [t.at, t.horizon]), [[close + 42000, 10]]);
+  const second = await start(world, store);
+  await world.runTo(close + 11 * 60000);
+  const [trade] = store.signals.get(signal.id).trades;
+  const move = (priceAt(coin, close + 642000) - priceAt(coin, close + 42000)) * (signal.side === "LONG" ? 1 : -1);
+  assert.deepEqual([trade.result, trade.resolvedBy], [RESULT[Math.sign(move)], "mexc-live"]);
+  await second.correctTrade(signal.id, trade.at, "won");
+  assert.equal(store.signals.get(signal.id).trades[0].own, "won");
+  assert.equal(store.signals.get(signal.id).trades.length, 1);
+});
+
+test("export and import: a second import changes nothing, a new phone gets everything", async () => {
+  const world = new VirtualWorld(close - 60000), store = new MemoryStore();
+  const core = await start(world, store);
+  await world.runTo(close + 11 * 60000);
+  const file = JSON.parse(JSON.stringify(await core.exportRecords())).map(checkRecord);
+  const before = structuredClone([...store.signals.values()]);
+  assert.equal(await core.importRecords(structuredClone(file)), 0);
+  assert.deepEqual([...store.signals.values()], before);
+  // A changed file cannot overwrite a settled result.
+  const forged = structuredClone(file);
+  for (const r of forged) r.h[10].result = "tie";
+  await core.importRecords(forged);
+  assert.deepEqual([...store.signals.values()], before);
+  const other = await start(new VirtualWorld(close + 11 * 60000), new MemoryStore());
+  assert.equal(await other.importRecords(file), file.length);
+  assert.equal(other.book.get(signal.id).results[10], RESULT[signal.r10]);
 });
 
 test("OKX candles lost: STALE while waiting, dimmed while a signal is open, and recovery", async () => {
@@ -223,14 +359,14 @@ test("a wrong phone clock changes nothing", async () => {
 
 test("a wrong phone clock cannot make a late signal look new while the exchanges' clocks are on their way", async () => {
   for (const reachable of [true, false]) {
-    const world = new VirtualWorld(close + 70000);
+    const world = new VirtualWorld(close + 310000);
     world.phoneError = -95000;
     for (const id of ["mexcIndex", "okxPublic"]) {
       if (reachable) world.openingMs[id] = 4000;
       else world.dead.add(id);
     }
     const core = await start(world), states = new Set();
-    await world.runTo(close + 80000, () => states.add(core.view(coin).state));
+    await world.runTo(close + 320000, () => states.add(core.view(coin).state));
     assert.equal(core.records.has(signal.id), true);
     if (reachable) assert.deepEqual([core.records.get(signal.id).late, states.has("SIGNAL"), states.has("LATE")], [true, false, true]);
   }

@@ -24,6 +24,12 @@ export function okxRow(row) {
   return { t, o, h, l, c, v, confirmed: String(row[8]) === "1" };
 }
 
+/** One closed one-minute OKX index candle as [its end, its close], or null. */
+export function okxIndexMinute(row) {
+  if (!Array.isArray(row) || !positive(row[0]) || !positive(row[4]) || String(row[5]) !== "1") return null;
+  return [number(row[0]) + 60000, number(row[4])];
+}
+
 function okxCandle(m) {
   if (m.arg?.channel !== "candle5m" || !Array.isArray(m.data)) return null;
   const candles = m.data.map(okxRow).filter(Boolean);

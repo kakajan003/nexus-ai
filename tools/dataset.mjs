@@ -6,26 +6,33 @@ export const FIRST_INDEX = 600;
 const read = (name) => readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")
   .trim().split(/\r?\n/).map((line) => line.split(","));
 
-export function loadCandles() {
+/** `folder` is "" for the first package's 94 days or "octo/" for the second package's 181 days. */
+export function loadCandles(folder = "") {
   const coins = {};
-  for (const [coin, ...cells] of read("candles-5m.csv").slice(1)) {
+  for (const [coin, ...cells] of read(`${folder}candles-5m.csv`).slice(1)) {
     const [t, o, h, l, c, v] = cells.map(Number);
     (coins[coin] ??= []).push({ t, o, h, l, c, v });
   }
   return coins;
 }
 
-export function loadExpected() {
-  const [header, ...rows] = read("expected-signals.csv");
-  return rows.map((row) => Object.fromEntries(header.map((name, k) => [name, row[k]])));
+function loadTable(name) {
+  const [header, ...rows] = read(name);
+  return rows.map((row) => Object.fromEntries(header.map((column, k) => [column, row[k]])));
 }
 
-/** Every break from FIRST_INDEX on, ordered by time and then BTC before ETH. */
-export function findBreaks(coins) {
+export const loadExpected = () => loadTable("expected-signals.csv");
+export const loadOctoExpected = () => loadTable("octo/expected-signals.csv");
+export const loadCoreExpected = () => loadTable("octo/expected-core.csv");
+/** Two years of signals, produced by tools/history.mjs. */
+export const loadHistory = () => loadTable("history-2y.csv").map((row) => ({ ...row, closeTime: Number(row.closeTimeMs) }));
+
+/** Every break from `firstIndex` on, ordered by time and then BTC before ETH. */
+export function findBreaks(coins, firstIndex = FIRST_INDEX) {
   const breaks = [];
   for (const [coin, candles] of Object.entries(coins)) {
     const series = computeSeries(candles);
-    for (let i = FIRST_INDEX; i < candles.length; i++) {
+    for (let i = firstIndex; i < candles.length; i++) {
       const e = evaluateAt(series, i);
       if (!e.side) continue;
       const results = {};

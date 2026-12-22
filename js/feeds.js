@@ -1,6 +1,6 @@
 import { CandleSeries } from "./candles.js";
-import { CANDLE_MS, CLOCK_SAMPLES, COINS, LIVE, LIVE_FEEDS, REST_TIMEOUT_MS, SOCKETS, okxCandlesUrl } from "./config.js";
-import { okxRow, parseMessage } from "./messages.js";
+import { CANDLE_MS, CLOCK_SAMPLES, COINS, LIVE, LIVE_FEEDS, REST_TIMEOUT_MS, SOCKETS, okxCandlesUrl, okxIndexMinutesUrl } from "./config.js";
+import { okxIndexMinute, okxRow, parseMessage } from "./messages.js";
 
 export const browserEnv = {
   now: () => Date.now(),
@@ -130,6 +130,9 @@ export class Feeds {
     this.forming = perCoin(() => null);
     this.lastPrice = perCoin(() => null);
     this.index = { mexc: perCoin(() => []), okx: perCoin(() => []) };
+    this.minutes = perCoin(() => new Map());
+    this.wanted = perCoin(() => new Set());
+    Object.assign(this, { minuteAt: this.minuteAt.bind(this), askingMinutes: false, nextMinutes: 0, minuteFailures: 0 });
     this.repairing = perCoin(() => true);
     this.fillRun = perCoin(() => 0);
     this.sockets = Object.fromEntries(LIVE_FEEDS.map((id) => [id, new LiveSocket(
@@ -256,6 +259,39 @@ export class Feeds {
     };
   }
 
+  /**
+   * The OKX index at a full minute, from its one-minute candles: a number, null when OKX has none, undefined while
+   * it is being fetched. Asking for it is what gets it fetched.
+   */
+  minuteAt(coin, ts) {
+    const known = this.minutes[coin].get(ts);
+    if (known === undefined && this.now() >= ts + LIVE.minuteWaitMs) this.wanted[coin].add(ts);
+    return known;
+  }
+
+  async askMinutes() {
+    const coin = COINS.find((c) => this.wanted[c].size);
+    if (!coin || this.askingMinutes || this.env.now() < this.nextMinutes) return;
+    const wanted = this.wanted[coin], minutes = this.minutes[coin], first = Math.min(...wanted), before = first + 99 * 60000;
+    this.askingMinutes = true;
+    try {
+      const body = await this.env.getJson(okxIndexMinutesUrl(`${coin}-USDT`, before));
+      if (body?.code !== "0" || !Array.isArray(body.data)) throw new Error("OKX");
+      for (const [end, close] of body.data.map(okxIndexMinute).filter(Boolean)) minutes.set(end, close);
+      for (const ts of [...wanted]) {
+        if (!minutes.has(ts) && ts < before && this.now() > ts + LIVE.minuteLostMs) minutes.set(ts, null);
+        if (minutes.has(ts)) wanted.delete(ts);
+      }
+      this.minuteFailures = 0;
+      // A minute that OKX has not published yet is asked for again a little later.
+      this.nextMinutes = this.env.now() + (wanted.has(first) ? retryDelay(3) : LIVE.minuteGapMs);
+    } catch {
+      this.nextMinutes = this.env.now() + retryDelay(++this.minuteFailures);
+    } finally {
+      this.askingMinutes = false;
+    }
+  }
+
   price(coin) {
     const { okxPublic } = this.sockets;
     return (okxPublic.stale(coin) ? null : this.lastPrice[coin]) ?? this.forming[coin]?.c ?? this.series[coin].last?.c ?? null;
@@ -265,6 +301,7 @@ export class Feeds {
   watch() {
     if (this.offsets.length) this.steadyOffset = Math.max(...this.offsets);
     for (const socket of Object.values(this.sockets)) socket.watch();
+    this.askMinutes();
   }
 
   /** After a return from the background nothing that was open can be trusted. */

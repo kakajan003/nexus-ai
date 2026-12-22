@@ -8,15 +8,17 @@ Personal website. Estimates whether BTC and ETH will be higher or lower after 10
 
 ## 1. What is already decided. Do not reopen it.
 
-The rule below was measured on 93.8 days of OKX 5-minute candles (BTC and ETH) and checked on days that were not used to build it. Every constant is frozen under `RULE_VERSION = "core-1.0.0"`.
+The rule below was built on 93.8 days of OKX 5-minute candles (BTC and ETH) and later measured on 537 days it had never seen (27 December 2024 to 18 June 2026). Every constant is frozen under `RULE_VERSION = "core-1.0.0"`.
 
-| Horizon | All 93.8 days, valid signals | 28 separate days | Role |
-|---|---|---|---|
-| 10 min | 671 won, 356 lost, 2 tied = 65.3% | 63.9% | main signal |
-| 30 min | 632 won, 395 lost = 61.5% | 63.0% | "Deneme" (trial) |
-| 60 min | 595 won, 429 lost, 1 tied = 58.1% | 57.9% | "Deneme" (trial) |
+| Horizon | 537 unseen days, 7,141 signals | Güçlü (3,283) | Normal (3,858) | Entered 1 minute late | The 93.8 days it was built on |
+|---|---|---|---|---|---|
+| 10 min | 58.1% | 59.4% | 57.0% | 55.7% | 65.3% |
+| 30 min, the main horizon | 57.7% | 59.6% | 56.2% | 57.2% | 61.5% |
+| 60 min | 55.4% | 56.8% | 54.2% | 55.1% | 58.1% |
 
-Entering 5 minutes late dropped the 10-minute result to about 52%. Speed of entry is therefore part of the product.
+**The honest numbers are the unseen ones.** Those of the 93.8 days are too good and may only be shown as a remark. The Güçlü/Normal split was itself chosen by looking at the 537 days, so a Güçlü signal is shown one point lower than measured. Break-even at an 87% payout is 53.5%.
+
+The rule of the second package, `octo-2.0.0` ("Ahtapot"), reached 55.9 / 56.7 / 56.3% on the same unseen days. It does not decide. It takes notes in silence (3.9), and the live record shows which one is better.
 
 **Tested and rejected. Never add these to the decision:** waiting for price to come back inside the range before signalling (about 50%); equal voting of 20 indicators (49%); machine learning on candles (49 to 53%); futures premium over spot (52% on unseen days); round-number wicks (49.8%); huge volume with a tiny body; a five-clue "trap score" (its gain vanished on unseen days); following strong buy or sell pressure; gold, USDT or USDC as leaders.
 
@@ -35,14 +37,20 @@ js/config.js          every constant of this file, nothing hard-coded elsewhere
 js/engine.js          pure functions, no DOM, no network, runs in browser and Node
 js/feeds.js           sockets, history loading, clock, feed health
 js/store.js           IndexedDB
-js/signals.js         locking, states, settlement
+js/signals.js         locking, entry zones, states, settlement
+js/strength.js        the Güçlü / Normal label (3.8)
+js/octo.js            the silent rule and the tendency (3.9, 4)
+js/book.js            counting: live record, stop light, check of imported records
+js/core.js            the pipeline between feeds, rules and store
 js/detectors.js       silent detectors (phase 4)
-js/ui.js, js/chart.js
+js/texts.js, js/ui.js, js/karne.js, js/chart.js, js/dom.js, js/sound.js, js/backup.js
 data/candles-5m.csv, data/expected-signals.csv, data/events.json
+data/octo/            candles and expected results of the second package, never edited
+data/history-2y.csv   every signal of both rules since December 2024, written by tools/history.mjs
 data/performance.json produced by tools/backtest.mjs, read by the site
-version.json          {"version":"0.1.0"}
+version.json          the same number as SITE_VERSION
 design/nexus.html     visual reference, never linked from the site
-tools/                backtest.mjs, shots.mjs
+tools/                backtest.mjs, history.mjs, shots.mjs
 test/                 node --test files
 .github/workflows/    phase 5 only
 .nojekyll, README.md (Turkish, short), CLAUDE.md, SPEC.md
@@ -133,19 +141,66 @@ A fifth, live-only condition: data is fresh (section 5.4). No averaging, no majo
 
 - the same 2,433 breaks, no more, no fewer; the same 1,029 valid ones
 - `side`, `level`, `close`, the five votes, `net`, `run`, `valid` identical; `ext` and `volRatio` within 0.000002
+- the same over `data/octo/candles-5m.csv` against `data/octo/expected-core.csv`: 4,961 breaks, 2,186 valid
 - `r10`, `r30`, `r60`: sign of the move in the signal's favour from this close to the close 2, 6 and 12 candles later (1 won, -1 lost, 0 tied, empty if the file ends first)
 
-`tools/backtest.mjs` writes `data/performance.json` and must reproduce, for valid signals, won/lost/tied: 10 min 671/356/2, 30 min 632/395/0, 60 min 595/429/1. BTC 10 min 364/205/1, ETH 10 min 307/151/1. Longest losing streaks, ordered by time and then BTC before ETH, ties ignored: 11, 12, 16. The site takes these totals, the weekly bars, the BTC/ETH split and the streaks from this one file.
+`tools/backtest.mjs` writes `data/performance.json` and must reproduce, for valid signals, won/lost/tied: 10 min 671/356/2, 30 min 632/395/0, 60 min 595/429/1. BTC 10 min 364/205/1, ETH 10 min 307/151/1. Longest losing streaks, ordered by time and then BTC before ETH, ties ignored: 11, 12, 16. They stay in the file as `firstPackage`. The site takes its totals, the monthly bars, the label and coin split, the late entry and the streaks of the 537 unseen days from the same file; `tools/backtest.mjs` counts them from `data/history-2y.csv`.
 
 If a number differs, your engine is wrong. Find the bug. Never edit the CSV files, never loosen a test.
+
+### 3.8 The label Güçlü / Normal (`js/strength.js`)
+
+It never opens or stops a signal. It only chooses the probability of section 4. Eight votes of the user's other site (its 30-minute set) from the same OKX 5-minute candles, +1 up, -1 down, 0 none, at candle i:
+
+| Vote | Value |
+|---|---|
+| momentum | sign of the 30-minute change, 0 if smaller than 0.25 × the usual 30-minute move (root mean square of the last 288 log changes × √6) |
+| short | sign of the 5- and 15-minute change if equal |
+| trend | c against the EMA 21 of the last 80 finished 15-minute closes |
+| hour | EMA 9 against EMA 21 of the last 49 finished hourly closes |
+| rsi | RSI 14 over the last 120 closes: below 30 up, above 70 down |
+| vwap | c against the VWAP of the last 288 candles |
+| pressure | where the last finished 15-minute candle closed in its range: above +0.1 up, below -0.1 down, on a scale from -1 to +1 |
+| sibling | sign of the other coin's last 15 minutes |
+
+`score = push × sum of the votes`. Güçlü when `score >= 6`, else Normal. The votes lean with the push and the signal goes against it, so a high score means a stretched move. The ninth vote of that site, taker buying, is not in OKX candles. A missing label counts as Normal.
+
+### 3.9 The silent rule (`js/octo.js`, `octo-2.0.0`)
+
+Frozen. Constants in `OCTO`. From candle 1,500 on:
+
+```
+r[k]   = ln c[k] - ln c[k-1]
+sigma  = sqrt( sum over 1440 candles of 0.5^(age/144) * r² / sum of the weights )
+S      = mean over n in {1,2,3,6} of (ln c[i] - ln c[i-n]) / (sigma * sqrt(n))
+push   = direction of the break of 3.4, otherwise sign(S);  side = against the push
+candidate = a break of 3.4, or |S| >= 1.5
+score  = 0.29 + 0.06*core + -0.09*min(|S|,4) + 0.07*clamp(ln RV,-1,2.5) + 0.24*morning + 0.36*afternoon
+         - 0.32*usOpen + 0.17*break12h - 0.20*funding
+signal = candidate and score >= 0.44, at least 30 minutes after the last signal of the same coin
+```
+
+`core` = valid by 3.5. New York time of the close on weekdays: morning 06:00 to 08:00, afternoon 12:00 to 17:00, usOpen 09:30 to 10:30. `break12h` = the close is beyond every high or low of the previous 144 candles. `funding` = within 30 minutes of 00:00, 08:00, 16:00 UTC. Proof: `data/octo/expected-signals.csv`, 8,832 candidates and 1,068 signals, identical.
+
+Its signals are stored beside ours under their own `ruleVersion` and settled the same way. A test proves that forcing any output of it changes no decision, no record and no card.
 
 ---
 
 ## 4. Probabilities and arrival odds
 
-`PROB = {10: 64, 30: 63, 60: 58}` percent, taken from the 28 separate days. Shown as "Olasılık". Never raise them from the full-history numbers.
+Percent for an entry inside each part of the entry window, counted after the candle close:
 
-**Payout gate:** if `PROB[h] <= breakEven(payout)`, that horizon shows BEKLE with the reason. Default payout 87, range 60 to 95, stored on the device.
+| Horizon | Güçlü | Normal |
+|---|---|---|
+| 10 min | 57 until 1:00, 55 until 2:00 | 55, 54 |
+| 30 min | 58 until 1:00, 57 until 3:00, 57 until 5:00 | 55, 55, 54 |
+| 60 min | 56 until 1:00, 55 until 3:00, 55 until 5:00 | 53, 53, 53 |
+
+Each is the mean hit rate of its minutes on the unseen days, rounded down, and one point less for Güçlü. `test/backtest.test.mjs` recomputes them. Never raise them by hand and never from the 93.8 days.
+
+**Payout gate:** the entry window ends before the first part whose probability is not above `breakEven(payout)`. If no part is left, that horizon shows BEKLE with the reason. Default payout 87, range 60 to 95, stored on the device.
+
+**Tendency.** While there is no signal the card shows the likelier side by the size of S (3.9), against the last push: below 0.25 "yazı tura" 50%; below 0.5 "yazı tura" 51%; below 1 "çok zayıf" 53 / 52 / 51%; below 1.5 "çok zayıf" 54 / 53 / 52%; above "zayıf, sinyal değil" 55 / 54 / 53%. It is grey, it is never counted and it is never called a signal.
 
 **Arrival odds** (percent), by distance from the last price to a level in ATR units: `(level - price)/ATR` for the upper level, `(price - level)/ATR` for the lower. Level = highest high or lowest low of the last 48 CLOSED candles; ATR = that of the last closed candle.
 
@@ -180,14 +235,15 @@ All are public and need no key. Check each message format in the official docume
 | bybit | `wss://stream.bybit.com/v5/public/linear` | `{"op":"subscribe","args":["allLiquidation.BTCUSDT","allLiquidation.ETHUSDT","tickers.BTCUSDT","tickers.ETHUSDT"]}`, `{"op":"ping"}` every 20 s | detectors |
 | coinbase | `wss://advanced-trade-ws.coinbase.com` | channels `heartbeats` and `market_trades` for `BTC-USD`, `ETH-USD`, one subscribe message per channel, no JWT | detectors |
 | okxRest | `https://www.okx.com/api/v5/market/candles?instId=…&bar=5m&limit=300&after=…`, then `/market/history-candles` for older pages | newest first; `after` returns rows OLDER than that ms; page by the number of rows actually returned | history, critical |
-| mexcRest | `https://contract.mexc.com/api/v1/contract/kline/index_price/BTC_USDT?interval=Min1&start=…&end=…` | seconds, at most 2,000 rows | late settlement |
+| okxIndexRest | `https://www.okx.com/api/v5/market/history-index-candles?instId=BTC-USDT&bar=1m&limit=100&after=…` | newest first, 100 rows, any age | late settlement |
+| mexcRest | `https://contract.mexc.com/api/v1/contract/kline/index_price/BTC_USDT?interval=Min1&start=…&end=…` | seconds, at most 2,000 rows | only checked by `test.html` |
 | events | `data/events.json` | same origin | calendar |
 
 Known traps:
 - **Binance** futures streams are split by path. `aggTrade`, `markPrice`, `kline` and `forceOrder` live under `/market`; `depth` and `bookTicker` under `/public`. On a wrong path nothing arrives and no error is raised, so judge a feed by data age, never by socket state.
 - **Binance** `forceOrder` reports only the largest liquidation per symbol per second. `S:"SELL"` means a long was liquidated. **Bybit** `S:"Buy"` means a long was liquidated. **OKX** `side:"buy"` means a short was liquidated.
 - **OKX** swap sizes are contracts: 1 BTC contract = 0.01 BTC, 1 ETH contract = 0.1 ETH.
-- **CORS** may block the REST calls. WebSockets are not affected by CORS.
+- **CORS** blocks MEXC history in the browser (seen on the user's phone). OKX answers our site. WebSockets are not affected by CORS.
 
 ### 5.2 Clock
 
@@ -226,9 +282,11 @@ Reconnect with waits of 1, 2, 4, 8, 15 s, then every 15 s. One bad feed must nev
 
 ### 6.1 Locking
 
-When a confirmed candle gives a VALID break, create one immutable record. Key: `core-1.0.0|BTC|<closeTimeMs>`; a second attempt with the same key is ignored (two tabs, reloads). Nothing later may edit side, entry index or inputs. The live view may change; the signal may not.
+When a confirmed candle gives a VALID break, create one immutable record. Key: `<ruleVersion>|BTC|<closeTimeMs>`; a second attempt with the same key is ignored (two tabs, reloads). Nothing later may edit side, entry index or inputs. The live view may change; the signal may not.
 
-`closeTime = openTime + 300000`. Entry window ends at `closeTime + 60 s`. A record created later than that (page was asleep) is stored with `late:true`, is shown as LATE, and never as something to enter.
+`closeTime = openTime + 300000`. The entry window has parts (section 4): 10 min closes after 2 minutes, 30 and 60 min after 5. The percentage falls with each part. A record created later than 5 minutes after the close (page was closed or asleep) is stored with `late:true` and never shown as something to enter. Signals of candles that closed in the last 24 hours while the page was away are written down in the same way, so opening the page once a day keeps the record complete.
+
+**Calendar gate.** A valid break that closes within 30 minutes before or after an event of `data/events.json` for that coin is stored with `gated`, is shown as BEKLE with the reason for 5 minutes, and is counted apart. After a start the site waits at most 5 s for the calendar before it opens a signal.
 
 ### 6.2 State per coin
 
@@ -237,14 +295,17 @@ When a confirmed candle gives a VALID break, create one immutable record. Key: `
 | LOADING | history or critical feed not ready | BEKLE | muted |
 | STALE | data not fresh | BEKLE | muted |
 | WAIT | nothing else applies | BEKLE | muted |
-| ARMED | 90 s or less to the candle close and `evaluateProvisional` is VALID | BEKLE, with an amber "Hazırlan" line | muted + amber |
-| SIGNAL | 0 to 60 s after closeTime | LONG / SHORT | green / red |
-| LATE | 60 s after closeTime until the chosen horizon ends | LONG / SHORT, dimmed to 45% | same |
+| EVENT | a valid break stopped by the calendar gate, for 5 minutes | BEKLE with the reason | muted + amber |
+| ARMED | 90 s or less to the candle close, `evaluateProvisional` is VALID, no calendar event near, and the payout gate is open | BEKLE, with an amber "Hazırlan" line | muted + amber |
+| SIGNAL | from closeTime until the entry window of the chosen horizon ends | LONG / SHORT | green / red |
+| LATE | after that until the chosen horizon ends | LONG / SHORT, dimmed to 45% | same |
 | RESULT | from the horizon's end for 5 minutes, or until a newer signal | LONG / SHORT + won / lost / tie | same |
 
-**Precedence:** an open record (SIGNAL, LATE, RESULT) always wins over LOADING, STALE, WAIT and ARMED. If data goes stale while a record is open, the card keeps the locked direction dimmed, adds the STALE text and hides the entry countdown: nobody should enter on a dead feed.
+**Precedence:** an open record (SIGNAL, LATE, RESULT) wins over EVENT, and both win over LOADING, STALE, WAIT and ARMED. If data goes stale while a record is open, the card keeps the locked direction dimmed, adds the STALE text and hides the entry countdown: nobody should enter on a dead feed.
 
-ARMED must never look like a signal: the user must not enter before the close. If several records are open, the card shows the newest one; the others appear under it in one line ("2 açık tahmin daha"). BTC and ETH are independent. Horizons 30 and 60 always carry the tag "Deneme".
+ARMED must never look like a signal: the user must not enter before the close. If several records are open, the card shows the newest one; the others appear under it in one line ("2 açık tahmin daha"). BTC and ETH are independent. 30 minutes is the main horizon and is chosen on the first visit.
+
+**Stop light**, above everything on the page: until 100 live signals are settled for 30 minutes, "Deneme dönemi". After that, whenever the hit rate of the last 100 is below break-even, "İşlem açma". Otherwise nothing.
 
 ### 6.3 Settlement
 
@@ -252,18 +313,21 @@ Index price at time X = the last mexcIndex push with `ts <= X`, valid only if th
 - Keep the last 15 minutes of index pushes in memory, because the closed candle is confirmed a moment after closeTime and `p0` must be the price at closeTime itself.
 - `p0` = index at closeTime. For horizon h the exit is the index at `closeTime + h minutes`.
 - Won if the move is in the signal's favour, lost if against, tie if equal.
-- **Entry ladder:** also store the index at closeTime + 15, 30, 45 and 60 s and, for the 10-minute horizon, each one's own exit 10 minutes later. This shows how much every second of delay costs.
-- If the page was closed at the exit time, resolve on the next visit from mexcRest: the close of the Min1 candle that ends at the exit time, `resolvedBy:"mexc-1m"`. If that is unreachable: `unresolved`. Unresolved records are listed but never counted.
+- Entry and exit always come from the same source. If MEXC is missing at one end, both ends are taken from the OKX index, `resolvedBy:"okx-live"`.
+- **Entry ladder:** also store the index at closeTime + 15, 30, 60, 120, 180 and 300 s and the result of each at its own exit. This shows what a delay costs.
+- If the page was closed at either end, both ends come from the 1-minute OKX index candles, `resolvedBy:"okx-1m"`. A result stays open until OKX answers; only when OKX has no such candle is it `unresolved`. Unresolved records are listed but never counted.
 
 ### 6.4 Three separate records, never mixed
 
 1. **Research:** entry at closeTime.
-2. **Executable:** entry at closeTime + 30 s.
-3. **Actual:** the button "Bu işlemi açtım" (visible in SIGNAL and LATE) stores the time, the index at that moment and the chosen horizon. Later the user may type MEXC's own entry and result price. If they differ from our index by more than 0.01%, show both.
+2. **Executable:** entry at closeTime + 60 s, only signals the phone showed in time.
+3. **Actual:** the button "Bu işlemi açtım" (visible in SIGNAL and LATE) stores the time, the index at that moment and the chosen horizon. It can be taken back while the signal is open. The site works out the result; the user can correct it with "Kazandı", "Kaybetti", "İade" when MEXC paid differently.
+
+Inside Research the live numbers are listed apart for all, Güçlü, Normal, Ahtapot and signals stopped by the calendar.
 
 ### 6.5 IndexedDB
 
-Database `nexus`, stores `signals` (valid breaks), `breaks` (all other breaks, for the detectors), `settings`. Record: `id, ruleVersion, coin, side, openTime, closeTime, lockedAt, late, payout, breakEven, inputs{close, level, atrPrev, ext, volRatio, votes{…}, net, run}, src, p0, ladder{15,30,45,60}, h{10,30,60:{prob, shown, exitTime, exit, result, resolvedBy}}, actual{…}, det{…}`. Settings has "Kayıtları dışa aktar" (copies JSON to the clipboard and offers a file) and "İçe aktar" (merges by id, never overwrites a settled result).
+Database `nexus`, stores `signals` (valid breaks), `breaks` (all other breaks, for the detectors), `settings`. Record: `id, ruleVersion, coin, side, strong, openTime, closeTime, lockedAt, late, gated, payout, breakEven, inputs{close, level, atrPrev, ext, volRatio, votes{…}, net, run, strength}, src, p0, entry, ladder{15,30,60,120,180,300}, h{10,30,60:{prob, zones, shown, exitTime, entry, exit, result, resolvedBy}}, trades[], det{…}`. Settings has "Kayıtları dışa aktar" (the share sheet on the phone, otherwise a file) and "İçe aktar" (every record is checked, merged by id, a settled result is never overwritten).
 
 ---
 
@@ -282,14 +346,15 @@ Database `nexus`, stores `signals` (valid breaks), `breaks` (all other breaks, f
 | Prediction cards | sections 4 and 6 |
 | Rail "LONG bölgesi / SHORT bölgesi" | the two 48-candle levels and the live price |
 | Chart | OKX candles; the last one moves with the live price; 5 min and 15 min (15 = three 5-minute candles aligned to UTC quarters); dashed 4-hour levels; a marker on each valid signal |
-| Signal analysis, "Karar verenler" | last evaluation in SIGNAL, LATE, RESULT; provisional evaluation of the nearer level in WAIT, ARMED. Bars: ext×100 with mark at 30; number of agreeing voters×20 with mark at 20; run/3 with mark at 2/3; VR/2.4 with mark at 1.8/2.4 |
-| "Dinleyenler" | silent detectors: their last output and "Sınav kaydı n/300"; before phase 4 the output is "–" and n is 0 |
+| Signal analysis, "Karar verenler" | last evaluation in SIGNAL, LATE, RESULT; provisional evaluation of the nearer level in WAIT, ARMED. Bars: ext×100 with mark at 30; number of agreeing voters×20 with mark at 20; run/3 with mark at 2/3; VR/2.4 with mark at 1.8/2.4; label score/8 with mark at 6/8 |
+| "Dinleyenler" | Ahtapot: its score if the candle closed now and its settled live signals. "Kim itiyor?": says that it is not built yet, until phase 4 |
 | Decision list | the five conditions, each true or false |
 | Events | `data/events.json`, future events only, nearest first, at most 6; the news card stays in its "Kaynak bekliyor" state |
 | Karne, "Geçmiş test" | `data/performance.json` only |
-| Karne, "Canlı" | IndexedDB. Tabs inside: Araştırma, Girilebilir (30 sn), Benim işlemlerim. Show the hit rate only from 30 settled records on; before that "Henüz az kayıt". Show the progress n/370 and the number of independent 10-minute slots, because BTC and ETH often signal together |
+| Karne, "Canlı" | IndexedDB. Tabs inside: Araştırma, 1 dk sonra, İşlemlerim. Show the hit rate only from 30 settled records on; before that "Henüz az kayıt" and n/30. Show the progress n/370 and the number of independent 10-minute slots, because BTC and ETH often signal together |
 | Connections panel | section 5.4 |
-| Settings | payout; "Sesli uyarı" (off by default, unlocked by the tap that enables it: one short tone for ARMED, two for SIGNAL); "Dinleyenler açık/kapalı"; export and import |
+| Settings | payout; "Sesli uyarı" (off by default, unlocked by the tap that enables it: one short tone for ARMED, two for SIGNAL); export and import; help for the MEXC button |
+| "MEXC’i aç", beside an open signal on an iPhone only | runs the user's own iOS shortcut named MEXC, which opens the app and nothing else. The first tap explains how to make it |
 | Footer | the risk sentence, `RULE_VERSION` and the site version |
 
 ### 7.1 Turkish texts. Use them exactly.
@@ -300,13 +365,19 @@ Database `nexus`, stores `signals` (valid breaks), `breaks` (all other breaks, f
 | STALE | Bağlantı koptu, tahmin durduruldu. Veri tazelenene kadar yön gösterilmez. |
 | WAIT, upper level nearer | 5 dakikalık mum {level} üstünde kapanırsa ve şartlar tutarsa SHORT. {h} dakika içinde kırılma ihtimali {a}, geçerli sinyal ihtimali {b}. |
 | WAIT, lower level nearer | 5 dakikalık mum {level} altında kapanırsa ve şartlar tutarsa LONG. {h} dakika içinde kırılma ihtimali {a}, geçerli sinyal ihtimali {b}. |
-| WAIT, price beyond a level | Fiyat seviyenin ötesinde. Mum böyle kapanırsa: {provisional result, for example "SHORT, 5/5 şart" or "BEKLE, oynaklık yüksek"}. |
-| ARMED | Hazırlan. Mum {s} saniye sonra böyle kapanırsa {side}. Kapanmadan girme. |
+| WAIT, price beyond a level | Fiyat seviyenin ötesinde. Mum böyle kapanırsa: {provisional result, for example "SHORT, 5/5 şart, Güçlü" or "BEKLE, oynaklık yüksek"}. |
+| ARMED | Hazırlan. Mum {s} saniye sonra böyle kapanırsa {side}, etiketi {Güçlü or Normal}. Kapanmadan girme. |
+| Tendency | Eğilim {side}, %{p} ({words}) |
+| Calendar event near | Haber saati: {title}, {HH:MM}. Yarım saat öncesinde ve sonrasında sinyal açılmaz. |
+| EVENT | Haber saati: {title}, {HH:MM}. Sinyal vardı ama açılmaz. |
+| SIGNAL, before the sentence | En iyi an. / Hâlâ açık. / Son dakikalar. + Olasılık %{p}. |
 | Break but not valid, shown for 5 minutes after the close | Kırılım oldu ama şart tutmadı: {reason}. |
 | SIGNAL, up break | Fiyat 4 saatlik tepenin üstünde kapandı ve şartların hepsi tuttu. Geri dönüş bekleniyor. |
 | SIGNAL, down break | Fiyat 4 saatlik dibin altında kapandı ve şartların hepsi tuttu. Geri dönüş bekleniyor. |
 | Lock line | Sinyal {HH:MM:SS}’te kilitlendi. Giriş endeksi {p0}, bitiş {HH:MM} |
-| LATE | Giriş süresi doldu, yeni işlem açma. |
+| LATE | Giriş süresi doldu, yeni işlem açma. / {h} dakika için geç, {other} dakika hâlâ açık. |
+| Trial | Deneme dönemi {n}/100. Dolana kadar parasız izle. |
+| Stop light | Son 100 canlı sinyalde isabet %{x}, başabaşın altında. İşlem açma. |
 | Payout gate | Kırılım var ama %{payout} kazanç oranında başabaş %{be}. Olasılık bunu geçmiyor. |
 | RESULT | Tahmin doğru çıktı. / Tahmin yanlış çıktı. / Berabere, para iade. + Endeks {p0} iken {exit} oldu. |
 | Reasons | mum seviyeyi az geçti / oynaklık yüksek / oylar aynı yönde değil / önceden itme yok / veri eski |
@@ -315,22 +386,23 @@ Numbers use `tr-TR` formatting, percent sign first (%64), BTC with 1 decimal and
 
 ---
 
-## 8. Silent detectors (`js/detectors.js`, phase 4)
+## 8. Silent detectors, "Kim itiyor?" (`js/detectors.js`, phase 4)
 
-They run at the close of every break, valid or not, and store `TRAP`, `REAL` or `NONE` plus their raw numbers. **They never change a decision.** Their constants are guesses frozen before any data exists, `DET_VERSION = "det-1.0.0"`. Window = the break candle [T-300 s, T]. "Push side" = taker buys for an up break, taker sells for a down break. Missing data gives NONE.
+They run at the close of every break of 3.4 and every candidate of 3.9, signal or not, and store `TRAP`, `REAL` or `NONE` plus their raw numbers. **They never change a decision.** Their constants are guesses frozen before any data exists, `DET_VERSION = "det-2.0.0"`. Window = the candle [T-300 s, T] unless stated. "Push side" = taker buys for an up push, taker sells for a down push. Missing data gives NONE.
 
 | Detector | TRAP | REAL |
 |---|---|---|
 | Yorgunluk (OKX swap trades). impact(w) = push × price change in w ÷ push-side notional in w | last 60 s notional >= 0.5 × (previous 240 s notional ÷ 4) and impact(last 60) <= 0.5 × impact(previous 240), the latter > 0 | impact(last 60) >= impact(previous 240) |
 | Likidasyon (Bybit + OKX + Binance), notional of positions liquidated BY the push (shorts for an up break), against the mean 5-minute sum of the previous 60 min (needs 60 min of data) | sum >= 3 × mean and last 60 s <= 20% of the sum | sum >= 3 × mean and last 60 s >= 50% |
-| Açık pozisyon (OKX) change over the window | <= -0.10% | >= +0.10% |
+| Pozisyon (OKX open interest in coin). d = ln(OI now ÷ OI 60 min ago) ÷ (standard deviation of its 5-minute log changes over the last 24 h × √12); needs 8 h of data | d <= -0.5, "Pozisyonlar kapanıyor" | d >= 0.5, "Yeni para giriyor" |
+| Cüzdan (Hyperliquid trades). Push-side taker notional per wallet | largest wallet >= 40% of it, "Tek elden itme" | largest five wallets < 40%, "Kalabalık" |
 | Spot (OKX spot against OKX swap), net = push × (taker buy - taker sell) ÷ total | swap net >= 0.10 and spot net <= 0 | spot net >= 0.10 |
 | Emir defteri (OKX `books`): largest level within 0.30% ahead of the price, at least 5 × the median level there, alive for 10 s or more | shrinks by 80% while less than 20% of it traded | 60% or more of it traded |
 | Tek borsa: 5-minute return of OKX against the median of Binance, Bybit, Coinbase | push × median <= 0.5 × push × OKX return | push × median >= 0.9 × push × OKX return |
 
-Verify the OKX book checksum if it is documented, and resubscribe on a mismatch. In the UI group the six under the design's four rows: Likidite = Likidasyon + Tek borsa; Emir defteri; Türevler = Yorgunluk + Açık pozisyon + Spot; Haber = calendar only.
+Wallet addresses stay on the device, are shown shortened, and are never linked to a person. Verify the OKX book checksum if it is documented, and resubscribe on a mismatch. In the UI group them: Likidite = Likidasyon + Tek borsa; Emir defteri; Türevler = Yorgunluk + Pozisyon + Spot; Cüzdan.
 
-A detector may be proposed for promotion only after 300 settled breaks, and only if TRAP beats non-TRAP in two separate halves. Propose it to the user; do not switch it on.
+A detector may be proposed to the user only when all are true: at least 30 days, at least 600 settled candidates, TRAP beats REAL by 6 points or more, and the sign is the same in both halves of the time and in both coins. Do not switch it on: a new rule version needs the user's consent and its own 30 silent days first.
 
 ---
 
@@ -360,7 +432,7 @@ Accepted when: `node --test` passes, both totals of 3.7 match exactly, with ever
 Accepted when: a replay of the last 24 hours of the CSV through the real pipeline (mock sockets, accelerated clock) locks exactly the valid signals of that period in `expected-signals.csv`, once each; every state of 6.2 is reached in a test; screenshots at 360, 390, 768 and 1280 px show no sideways scroll and no overlap; no uncaught exception and no console output of our own; losing any single feed never blanks the page.
 A visible replay is allowed only at `?replay=1`, under a permanent banner "Tekrar oynatma, canlı değil", and it must not write to the live stores.
 
-**Phase 3: record.** The remaining stores, ladder, "Bu işlemi açtım", Karne "Canlı", export and import, sound, late settlement.
+**Phase 3: record and honest numbers.** The numbers of the unseen days, label, entry zones, tendency, calendar gate, stop light, silent Ahtapot, ladder, "Bu işlemi açtım", Karne "Canlı", export and import, sound, late settlement, MEXC button.
 Accepted when: a reload in the middle of a signal keeps its countdown; the same candle never creates two records; a tie, an unresolved case and a resolved-later case are tested; imported duplicates change nothing.
 
 **Phase 4: silent detectors** of section 8.
