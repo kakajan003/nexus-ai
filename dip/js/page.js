@@ -61,7 +61,7 @@ function renderNow() {
   text($("word"), word);
   tone($("word"), `word ${colour}`);
   text($("why"), words);
-  text($("source"), source(tracks.map((t) => t.interest.last), now()));
+  text($("source"), source(tracks.filter(ready).map((t) => t.interest.last), now()));
   draw($("signals"), signals.map((t) => signal(t, now())), (list) => list.map(({ coin, text: hint, rows }) => {
     const box = el("div", "signal"), facts = el("dl", "kv");
     facts.append(...pairs(rows));
