@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>Trend Takibi, 12 coin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M3 16l5-5 4 3 7-9M14 5h5v5' fill='none' stroke='%23b7a4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/page.js"></script>
+</head>
+<body>
+<nav><div class="w"><h1>Trend Takibi<small>12 coin, 5 dakikalık mum</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
+<main class="w">
+<p class="card risk" id="risk" hidden></p>
+<section class="card" aria-live="polite"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><div id="signals"></div><ul class="ended" id="ended" hidden></ul></section>
+<section class="card"><h2>Coinler</h2><div id="coins"></div><p class="mut sm gap">LONG ve SHORT satırları açık trendi gösterir. BEKLE yazan coinde yandaki fiyatlar, yeni sinyalin geleceği yerlerdir. 5 dakikalık mum o fiyatın ötesinde kapanınca sinyal gelir.</p></section>
+<section class="card" id="month" hidden><h2>Son 30 gün</h2><p class="mut sm">Bu kuralla biten işlemler, gerçek OKX mumlarıyla. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç.</p><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></section>
+<section class="card" id="test" hidden><h2>Yedi yıllık deneme</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Para coinlere eşit bölündü. Kaldıraçsız, komisyon ve fonlama içinde. Mumlar Binance’ten. <span id="until"></span></p><div id="years"></div>
+<p class="mut sm gap">Trendin uzunluğu soldaki 12 coine bakılarak seçildi. Sağdaki 16 coine seçimden sonra bakıldı, aralarında batanlar da var. Güvenilecek sütun sağdakidir. Aşağıdaki dolarlar, 100 dolarlık tek işlem içindir.</p><dl class="kv" id="facts"></dl></section>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde iki, trend bitince bir kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<details class="gap"><summary>Kural ve riskler</summary><ul class="plain">
+<li>LONG: 5 dakikalık mum, son 5 günün en yüksek fiyatının üstünde kapanır. SHORT: en düşük fiyatın altında kapanır.</li>
+<li>Büyük yön de uymalı: LONG’da fiyat son 20 günün ortalamasının üstünde, SHORT’ta altında olmalı.</li>
+<li>Çıkış: 5 dakikalık mum LONG’da son 2,5 günün en düşüğünün altında, SHORT’ta en yükseğinin üstünde kapanır. Hedef yoktur.</li>
+<li>Stop seviyesi trendle birlikte ilerler. Borsaya stop emri koyarsan günde bir kez yeni seviyeye taşı.</li>
+<li>Sinyalden sonra 4 saat içinde girmek, denemede hemen girmekle aynı sonucu verdi. Daha geç kalırsan yeni sinyali bekle.</li>
+<li id="long-hold"></li>
+<li id="leverage"></li>
+<li>Girişte ve çıkışta %0,055 komisyon sayılır. Kayma sayılmaz.</li>
+</ul></details></section>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+</main>
+</body>
+</html>

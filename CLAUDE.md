@@ -25,6 +25,10 @@ Personal BTC/ETH direction site for 10, 30 and 60 minutes. Static files on GitHu
 
 "2 Mum Kırılım", the user's own ETH 15-minute rule, built from their document of 22 December 2026. A page of its own at `/nexus-ai/iki-mum/`; it shares only `js/format.js`, `js/dom.js`, `js/sound.js` and the fonts, and it never influences NEXUS. Its rule (`iki-mum-3.0`: the document's signals unchanged; the entry waits at the broken level, no stop, out at bar 100, as the user asked) is frozen like the other one. `data/iki-mum/expected.csv.gz` comes from a second, separate implementation (`tools/iki-mum-check.py`); if they disagree, find out why. `iki-mum/deneme.json` is only written by `tools/iki-mum.mjs`. The rule made no money over two years (1000 became 988), so that result stays above the card. Its live funding comes from Bybit; when Bybit is silent the page says so and shows "–".
 
+## The third page, `trend/`
+
+"Trend Takibi", trend following for twelve coins, asked for by the user on 22 December 2026. A page of its own at `/nexus-ai/trend/`; it shares only `js/format.js`, `js/dom.js`, `js/sound.js` and the fonts, and it never influences NEXUS. Its rule (`trend-1.0`: a 5-minute close beyond the 5-day high or low, on the side of the 20-day mean; out beyond the 2.5-day end; no target) is frozen like the others. The length of five days was chosen by looking at the twelve coins; the sixteen others in `tools/trend.mjs` were looked at afterwards, so their column is the honest one. A length of 50 days for the mean looked better afterwards and was not taken. `data/trend/expected.csv` comes from a second, separate implementation (`tools/trend-check.py`); if they disagree, find out why. `trend/deneme.json` is only written by `tools/trend.mjs`, from candles downloaded with `tools/trend-data.py`. 2025 lost money on both groups, so the weak years stay above the signals.
+
 ## How to work
 
 - One phase of `SPEC.md` section 11 at a time. At its end: run everything, look at the screenshots, open the pull request, write the Turkish summary, stop.
