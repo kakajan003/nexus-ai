@@ -1,26 +1,44 @@
-// Runs the rule of dip/ over recorded 5-minute candles and writes dip/deneme.json, the numbers its page shows.
-// Usage: node tools/dip.mjs <folder of tools/trend-data.py> [file for all trades]
+// Runs the rule of dip/ over recorded 5-minute candles and open interest and writes dip/deneme.json, the numbers its page shows.
+// Usage: node tools/dip.mjs <folder of tools/trend-data.py> <folder of tools/dip-interest.py> [file for all trades]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { RULE, feed, freshState, netOf } from "../dip/js/rule.js";
+import { RULE, asks, feed, freshState, netOf, wipeOf } from "../dip/js/rule.js";
 import { COINS as PAGE } from "../dip/js/coins.js";
 import { COINS } from "../trend/js/coins.js";
 import { OTHERS } from "./trend.mjs";
 
-const CAPITAL = 1000, YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026], SEEN = Date.UTC(2024, 0, 1), LATE = [1, 2];
+// The archive of the open interest begins in December 2021; before that the rule cannot be measured as a whole.
+const CAPITAL = 1000, YEARS = [2022, 2023, 2024, 2025, 2026], BEGIN = Date.UTC(2021, 11, 2), SEEN = Date.UTC(2024, 0, 1), LATE = [1, 2];
 
-export function replay(bars) {
+/** `interest` maps times to contracts; without it the rule is blind for liquidations. */
+export function replay(bars, interest = new Map()) {
   const state = freshState();
-  for (const bar of bars) feed(state, bar);
+  for (const bar of bars) feed(state, bar, (time) => wipeOf(interest, time));
   return state;
 }
 
+const doubles = (path) => { const bytes = readFileSync(path); return new Float64Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); };
+
+/** How many dips that hang on the open interest came while it was not known. */
+function blindDips(bars, interest) {
+  const state = freshState();
+  let blind = 0;
+  for (const bar of bars) {
+    const end = bar.t + RULE.barMs;
+    if (end >= BEGIN && bar.c > bar.o && wipeOf(interest, end) === null && asks(state, bar)) blind++;
+    feed(state, bar);
+  }
+  return blind;
+}
+
 /** All finished trades of a coin with funding, whether the low held, and their result when entered one or two candles late: null when it was over by then. */
-function tradesOf(folder, coin) {
-  const bytes = readFileSync(`${folder}/${coin}.bin`), x = new Float64Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)), rates = JSON.parse(readFileSync(`${folder}/${coin}.fund.json`, "utf8"));
+function tradesOf([folder, second], coin) {
+  const x = doubles(`${folder}/${coin}.bin`), y = doubles(`${second}/${coin}.oi.bin`), interest = new Map(Array.from({ length: y.length / 2 }, (_, i) => [y[i * 2], y[i * 2 + 1]])), rates = JSON.parse(readFileSync(`${folder}/${coin}.fund.json`, "utf8"));
   const bars = Array.from({ length: x.length / 5 }, (_, i) => ({ t: x[i * 5], o: x[i * 5 + 1], h: x[i * 5 + 2], l: x[i * 5 + 3], c: x[i * 5 + 4] }));
   bars.forEach((b, i) => { if (i && b.t - bars[i - 1].t !== RULE.barMs) throw new Error(`${coin}: hole at ${b.t}`); });
-  return replay(bars).trades.map((t) => {
+  const blind = blindDips(bars, interest);
+  if (blind) console.error(`${coin}: open interest not known at ${blind} dips`);
+  return replay(bars, interest).trades.filter((t) => t.time >= BEGIN).map((t) => {
     const a = (t.time - bars[0].t) / RULE.barMs, inside = bars.slice(a, (t.exitTime - bars[0].t) / RULE.barMs), low = Math.min(...inside.map((b) => b.l)), funding = rates.reduce((sum, [time, rate]) => (time >= t.time && time < t.exitTime ? sum - rate : sum), 0);
     return { coin, ...t, net: netOf(t, t.exit) + funding, held: low >= t.low, worst: 1 - low / t.entry, late: LATE.map((m) => (m < inside.length ? netOf({ entry: inside[m - 1].c }, t.exit) + funding : null)) };
   });
@@ -52,20 +70,21 @@ function facts(trades) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [, , folder, list] = process.argv;
-  if (!existsSync(folder ?? "")) throw new Error("Usage: node tools/dip.mjs <folder> [file for all trades]");
-  const [main, other] = [COINS, OTHERS].map((coins) => coins.flatMap((coin) => tradesOf(folder, coin))), fresh = main.filter((t) => t.time >= SEEN), unseen = [...fresh, ...other], recent = [...main, ...other].filter((t) => t.time >= SEEN);
+  const [, , candles, interest, list] = process.argv;
+  if (!existsSync(candles ?? "") || !existsSync(interest ?? "")) throw new Error("Usage: node tools/dip.mjs <folder of candles> <folder of open interest> [file for all trades]");
+  const [main, other] = [COINS, OTHERS].map((coins) => coins.flatMap((coin) => tradesOf([candles, interest], coin))), fresh = main.filter((t) => t.time >= SEEN), unseen = [...fresh, ...other], recent = [...main, ...other].filter((t) => t.time >= SEEN);
   const days = Map.groupBy(unseen, (t) => Math.floor(t.time / 86400000)), sums = [...days].map(([d, l]) => [d * 86400000, round(l.reduce((s, t) => s + t.net, 0) * 100, 0), l.length]).sort((a, b) => a[1] - b[1]);
   const years = (trades, coins) => YEARS.map((y) => [y, worthOf(trades, y, coins.length)]);
+  const page = recent.filter((t) => PAGE.includes(t.coin)), kinds = { wiped: facts(page.filter((t) => t.wiped)), hard: facts(page.filter((t) => !t.wiped)) };
   const result = {
-    version: RULE.version, to: Date.UTC(2026, 11, 22),
+    version: RULE.version, to: Date.UTC(2026, 11, 22), kinds,
     main: { ...facts(fresh), years: years(main, COINS) }, other: { ...facts(other), years: years(other, OTHERS) },
     unseen: {
       ...facts(unseen), stops: share(unseen, (t) => t.how === "stop"), held: share(unseen, (t) => t.held), worstDay: sums[0],
       late: LATE.map((m, i) => { const open = unseen.filter((t) => t.late[i] !== null); return [m * 5, share(unseen, (t) => t.late[i] !== null), round(mean(open.map((t) => t.late[i])) * 100)]; }),
       wiped: [3, 5, 10].map((x) => [x, share(unseen, (t) => t.worst > 1 / x - 0.005)]),
     },
-    rare: rarity(recent.filter((t) => PAGE.includes(t.coin))),
+    rare: rarity(page),
     coins: Object.entries(Object.groupBy(recent, (t) => t.coin)).map(([coin, l]) => [coin, l.length]).sort((a, b) => b[1] - a[1]),
   };
   writeFileSync(new URL("../dip/deneme.json", import.meta.url), `${JSON.stringify(result)}\n`);

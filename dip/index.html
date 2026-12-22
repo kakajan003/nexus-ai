@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com https://fapi.binance.com">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101114">
 <title>En Dip, 23 coin</title>
@@ -14,19 +14,23 @@
 <nav><div class="w"><h1>En Dip<small>23 coin, 5 dakikalık mum</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
 <main class="w">
 <p class="card risk" id="risk" hidden></p>
-<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><div id="signals"></div><ul class="ended" id="running" hidden></ul><p class="mut sm gap" id="rare"></p></section>
+<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><div id="signals"></div><ul class="ended" id="running" hidden></ul><p class="mut sm gap" id="source"></p><p class="mut sm gap" id="rare"></p></section>
 <section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde dört, işlem bitince iki kısa ses. Telefon sessizde olmasın. Her açılışta ekrana bir kez dokun.</small></span><input type="checkbox" id="sound"></label>
 <label class="opt gap" id="awake-row"><span>Ekranı açık tut<small>Telefon kilitlenirse sayfa durur ve ses gelmez. Şarja takılıyken kullan.</small></span><input type="checkbox" id="awake"></label></section>
-<section class="card"><h2>Coinler</h2><div id="coins"></div><p class="mut sm gap">Düşüş, son 4 saatin en yüksek fiyatına göredir. RSI satış gücünü ölçer, düşükse satış güçlüdür.</p></section>
-<section class="card"><h2>Son 30 gün</h2><p class="mut sm">Bu kuralın gerçek OKX mumlarıyla bulduğu işlemler. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç. <span id="loading"></span></p><div id="month" hidden><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></div></section>
-<section class="card" id="test" hidden><h2>Deneme</h2><p class="mut sm">Kuralı seçerken bakılmamış veriler. Dolarlar 100 dolarlık tek işlem içindir. Kaldıraçsız, komisyon ve fonlama içinde, Binance’in 5 dakikalık mumlarıyla.</p><div id="groups"></div>
+<section class="card"><h2>Coinler</h2><div id="coins"></div><p class="mut sm gap">Düşüş, son 4 saatin en yüksek fiyatına göredir. RSI satış gücünü ölçer, düşükse satış güçlüdür. Açık poz., Binance’te açık pozisyonun son 1 saatte ne kadar azaldığıdır. Fiyat düşerken %2 ve üstü azalma likidasyon bölgesi sayılır.</p></section>
+<section class="card"><h2>Son 30 gün</h2><p class="mut sm">Bu kuralın gerçek OKX mumlarıyla bulduğu işlemler. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç. <span id="loading"></span> <span id="blind"></span></p><div id="month" hidden><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></div></section>
+<section class="card" id="test" hidden><h2>Deneme</h2><p class="mut sm">Kuralı seçerken bakılmamış veriler. Dolarlar 100 dolarlık tek işlem içindir. Kaldıraçsız, komisyon ve fonlama içinde, Binance’in 5 dakikalık mumlarıyla. Açık pozisyon kaydı Aralık 2021’de başlar.</p><div id="groups"></div>
+<h2 class="gap">Likidasyon var mı, yok mu?</h2><p class="mut sm">Sayfadaki 23 coin, 2024’ten beri.</p><div id="kinds"></div>
 <h2 class="gap">1000 dolar ne oldu?</h2><p class="mut sm">Her yıla 1000 dolarla başlandı, para coinlere eşit bölündü. <span id="until"></span></p><div id="years"></div>
-<p class="mut sm gap">Kural, 12 coinin 2020–2023 yıllarına bakılarak seçildi. 12 coinin sonraki yılları ve 16 coinin tamamı sonradan denendi. O 16 coinin 5’i artık OKX’te bu adla yok, sayfa onları izlemez.</p></section>
+<p class="mut sm gap">Kural, 12 coinin 2024’ten önceki yıllarına bakılarak seçildi. 12 coinin sonraki yılları ve 16 coinin tamamı sonradan denendi. O 16 coinin 5’i artık OKX’te bu adla yok, sayfa onları izlemez.</p></section>
 <section class="card"><details open><summary>Kural ve riskler</summary><ul class="plain">
-<li>Dip: fiyat son 50 mumda en az %8 düşer ve yeni en düşüğünü yapar. RSI ise önceki dipten en az 5 puan yüksek kalır.</li>
+<li>Dip: fiyat yeni en düşüğünü yapar, RSI ise önceki dipten en az 5 puan yüksek kalır.</li>
+<li>Likidasyon bölgesi: açık pozisyon son 1 saatte en az %2 azalmıştır, yani birçok işlem silinmiştir. O zaman %4 düşüş yeter.</li>
+<li>Likidasyon yoksa ya da verisi okunamıyorsa en az %8 düşüş gerekir. Düşüş, son 50 muma göredir.</li>
 <li>Giriş: dip mumu ya da sonraki 3 mumdan biri yeşil kapanınca. Yön her zaman LONG’dur.</li>
-<li>Satış yeri: düşüşün 4’te 1’i geri alınınca.</li>
+<li>Satış yeri: likidasyon bölgesinde düşüşün yarısı, yoksa 4’te 1’i geri alınınca.</li>
 <li>Stop: dibin %10 altı. Dibe yakın stop denendi, daha kötü sonuç verdi.</li>
+<li>SHORT yoktur. Tepedeki likidasyonlar da denendi, zarar etti.</li>
 <li>Süre: 100 mumda, yani 8 saat 20 dakikada ikisi de olmazsa kapat.</li>
 <li id="late"></li>
 <li id="held"></li>
