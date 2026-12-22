@@ -27,7 +27,7 @@ export async function clockOffset() {
 }
 
 /** The candles that begin in [from, to), oldest first. A hole fails the request, so it is never mistaken for a quiet market. */
-async function candles(coin, bar, ms, from, to, now) {
+export async function candles(coin, bar, ms, from, to, now) {
   const pages = [];
   for (let end = to; end > from; end -= PAGE * ms) {
     const limit = Math.min(PAGE, (end - from) / ms), old = now - (end - limit * ms) > (RECENT - 1) * ms;

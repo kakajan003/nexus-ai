@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,-apple-s
 .w{max-width:860px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
 h1{font-size:17px;font-weight:600;margin:0}h2{font-size:20px;line-height:1.25;font-weight:600;margin:0}p{margin:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
-.mut{color:var(--mut)}.sm{font-size:14px}.up{color:var(--up)}.dn{color:var(--dn)}
+.mut{color:var(--mut)}.sm{font-size:14px}.up{color:var(--up)}.dn{color:var(--dn)}.amb{color:var(--amb)}
 input:focus-visible,summary:focus-visible{outline:2px solid var(--vio);outline-offset:2px}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 nav .w{display:flex;align-items:center;gap:10px;min-height:60px}nav small{display:block;font-size:13px;color:var(--mut);font-weight:400}

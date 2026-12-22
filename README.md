@@ -35,6 +35,12 @@ https://kakajan003.github.io/nexus-ai/trend/
 
 12 coin için ayrı bir trade kuralı. NEXUS’un kararına karışmaz. 5 dakikalık mum son 5 günün en yüksek fiyatını geçince LONG, en düşük fiyatını kırınca SHORT der. Hedef yoktur, trend dönünce çıkar. Sinyal 4 saat geçerlidir. **İşlemlerin yarısı 3,6 günden uzun sürer ve 100 işlemin yaklaşık 63 tanesi zararla biter. 2025 yılı zararlıydı,** yılların hepsi sayfanın kendisinde yazar.
 
+## Dördüncü sayfa: Sert Düşüş
+
+https://kakajan003.github.io/nexus-ai/dusus/
+
+12 coin için kısa süreli bir trade kuralı. NEXUS’un kararına karışmaz. Fiyat 15 dakikada %3 ya da daha çok düşerse LONG der, 60 dakika sonra kapattırır. Hedef ve stop yoktur. Sinyale 5 dakika içinde girilir, bu yüzden sayfa açık ve sesli olmalıdır. **100 işlemin yaklaşık 38 tanesi zararla bitti ve büyük çöküşte coinler birlikte kaybeder,** ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.

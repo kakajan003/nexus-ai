@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>Sert Düşüş, 12 coin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M3 4l5 3 3 10 4-7 4-2' fill='none' stroke='%23b7a4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../trend/app.css?v=2">
+<script type="module" src="js/page.js"></script>
+</head>
+<body>
+<nav><div class="w"><h1>Sert Düşüş<small>12 coin, 1 dakikalık mum</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
+<main class="w">
+<p class="card risk" id="risk" hidden></p>
+<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><div id="signals"></div><ul class="ended" id="running" hidden></ul></section>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde dört, kapatma saatinde iki kısa ses. Telefon sessizde olmasın. Her açılışta ekrana bir kez dokun.</small></span><input type="checkbox" id="sound"></label>
+<label class="opt gap" id="awake-row"><span>Ekranı açık tut<small>Telefon kilitlenirse sayfa durur ve ses gelmez. Şarja takılıyken kullan.</small></span><input type="checkbox" id="awake"></label></section>
+<section class="card"><h2>Coinler</h2><div id="coins"></div><p class="mut sm gap">Ortadaki sayı son 15 dakikadaki değişimdir. Fiyat sağdaki sayıya inince sinyal gelir. Bu sayı her dakika değişir.</p></section>
+<section class="card"><h2>Son 30 gün</h2><p class="mut sm">Bu kuralın gerçek OKX mumlarıyla bulduğu işlemler. Her işleme 100 dolar, kaldıraçsız. Komisyon içinde, fonlama hariç. <span id="loading"></span></p><div id="month" hidden><dl class="kv" id="sum"></dl><details class="gap"><summary id="trades-name">İşlemler</summary><div id="trades"></div></details></div></section>
+<section class="card" id="test" hidden><h2>Yedi yıllık deneme</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Para coinlere eşit bölündü. Kaldıraçsız, komisyon ve fonlama içinde. Binance’in 5 dakikalık mumlarıyla. <span id="until"></span></p><div id="years"></div>
+<p class="mut sm gap">Kural, soldaki 12 coinin Eylül 2024’ten sonrasına bakılarak bulundu. Daha eski yıllar ve sağdaki 16 coin sonradan denendi.</p>
+<h2 class="gap">1 dakikalık mumla</h2><p class="mut sm">Eylül 2024’ten beri, sayfadaki 12 coin. Dolarlar 100 dolarlık tek işlem içindir. Son dört sayı, işlem başına ortalama sonuçtur.</p><dl class="kv" id="facts"></dl></section>
+<section class="card"><details open><summary>Kural ve riskler</summary><ul class="plain">
+<li>Giriş: 1 dakikalık mum, 15 dakika önceki fiyatın en az %3 altında kapanır. Yön her zaman LONG’dur.</li>
+<li>Çıkış: sinyalden tam 60 dakika sonra. Hedef ve stop yoktur. Geç girsen de kapatma saati değişmez.</li>
+<li>Sinyalden sonra 5 dakika içinde gir. Daha geç kaldıysan o sinyali bırak.</li>
+<li>Parayı böl. Büyük düşüşte birçok coin aynı anda sinyal verir. Denemede her coine paranın en çok 12’de biri kondu.</li>
+<li>Sert yükselişten sonra SHORT açmak da denendi, kaybettirdi.</li>
+<li id="slip"></li>
+<li id="leverage"></li>
+</ul></details></section>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+</main>
+</body>
+</html>
