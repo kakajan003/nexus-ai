@@ -1,0 +1,6 @@
+{
+  "name": "nexus-ai",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

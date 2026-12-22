@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://contract.mexc.com https://contract.mexc.com wss://ws.okx.com:8443 https://www.okx.com wss://fstream.binance.com wss://stream.bybit.com wss://advanced-trade-ws.coinbase.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>NEXUS AI bağlantı testi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M3 19V3l16 16V3' fill='none' stroke='%23b7a4ff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/check-page.js"></script>
+</head>
+<body>
+<nav><div class="w narrow"><a class="logo" href="./"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 19V3l16 16V3" fill="none" stroke="#b7a4ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>NEXUS AI</a></div></nav>
+<main class="w narrow">
+<h1>Bağlantı testi</h1>
+<p class="mut">Borsa verilerinin senin telefonuna ve internetine ulaşıp ulaşmadığını ölçer. 60 saniye sürer. Kısa bir ses duyabilirsin.</p>
+<button class="main" id="start" type="button">Testi başlat</button>
+<div id="progress" hidden><div class="bar"><i id="fill"></i></div><p class="sm mut" id="left"></p></div>
+<div class="card verdict" id="verdict" role="status" hidden><p id="vtitle"></p><p id="vnote"></p></div>
+<button class="main" id="copy" type="button" hidden>Raporu kopyala</button>
+<p class="sm mut" id="copied" role="status"></p>
+<textarea id="report" readonly aria-label="Rapor" hidden></textarea>
+<div id="results" hidden>
+<section><h2>Canlı veri</h2><div class="card rows" id="sockets"></div></section>
+<section><h2>Endeks ve saat</h2><div class="card rows" id="index"></div></section>
+<section><h2>Geçmiş veri</h2><div class="card rows" id="rest"></div></section>
+<section><h2>Telefon</h2><div class="card rows" id="device"></div></section>
+</div>
+<footer>Raporda kişisel bilgi yoktur: yalnız tarayıcı sürümü, süreler ve sonuçlar. <span id="ver"></span></footer>
+</main>
+</body>
+</html>
