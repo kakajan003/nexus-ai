@@ -1,18 +1,23 @@
 import { $, el, segment, show, text, tone } from "../../js/dom.js";
-import { day, hhmm, minutes, num, pct, shortMonth } from "../../js/format.js";
+import { hhmm, minutes, num, pct, shortMonth } from "../../js/format.js";
 import { beep, unlockSound } from "../../js/sound.js";
 import { START, feed, freshBook, readBook } from "./book.js";
 import { drawChart } from "./chart.js";
 import { candlesSince, clockOffset } from "./feed.js";
+import { LiveFunding, paidRates } from "./funding.js";
+import { fundingOf } from "./money.js";
+import { cell, pairs, table } from "./page-parts.js";
 import { RULE, liquidity } from "./rule.js";
-import { closeOf, decision, duration, price, signed, when } from "./words.js";
+import { Wallet } from "./wallet.js";
+import { closeOf, decision, duration, price, settle, signed, usd, when } from "./words.js";
 
-const POLL_MS = 3000, STALE_MS = 20000, BOOK = "iki-mum-book", SOUND = "iki-mum-sound";
+const POLL_MS = 3000, STALE_MS = 20000, FUNDING_MS = 600000, BOOK = "iki-mum-book", SOUND = "iki-mum-sound";
 const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 // Without storage the page simply counts again from the first candle.
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Nothing is lost. */ } };
 
-const live = { book: readBook(stored(BOOK)) ?? freshBook(), forming: null, pools: null, heardAt: null, offset: 0, clockKnown: false, busy: false, ready: false, ashi: false };
+const live = { book: readBook(stored(BOOK)) ?? freshBook(), forming: null, pools: null, heardAt: null, offset: 0, clockKnown: false, busy: false, ready: false, ashi: false, rates: null };
+const funding = new LiveFunding(), wallet = new Wallet({ stored, remember, changed: () => render() });
 const now = () => Date.now() + live.offset;
 const stale = () => live.heardAt === null || Date.now() - live.heardAt > STALE_MS;
 
@@ -37,42 +42,34 @@ async function pull() {
   }
 }
 
+/** Without them the list still stands, and says that funding is not in it. */
+async function pullRates() {
+  try { live.rates = await paidRates(START, now()); } catch { /* Asked again later. */ }
+}
+
 const view = () => ({ book: live.book, forming: live.forming, now: now(), stale: stale(), liquidity: live.pools });
 
-function pairs(node, rows) {
-  const key = JSON.stringify(rows);
-  if (node.dataset.key === key) return;
-  node.dataset.key = key;
-  node.replaceChildren(...rows.map(([name, value]) => { const box = el("div"); box.append(el("dt", "", name), el("dd", value === "YOK" ? "amb" : "", value)); return box; }));
-}
-
-function table(head, rows) {
-  const node = el("table"), line = (cells, tag) => { const tr = el("tr"); tr.append(...cells.map((c) => (typeof c === "string" ? el(tag, "", c) : c))); return tr; };
-  node.append(line(head, "th"), ...rows.map((r) => line(r, "td")));
-  return node;
-}
-
-function cell(main, className = "", ...small) {
-  const td = el("td");
-  td.append(el("span", className, main), ...small.map((s) => el("small", "", s)));
-  return td;
-}
-
-function renderTrades() {
-  const { trades, signals, raw, equity, lowest, state } = live.book, key = `${trades.length}|${signals.length}|${raw}|${state.position?.time}`;
-  text($("since"), "Gerçek OKX mumlarıyla, belgenin başladığı günden beri. Sayfa kapalıyken olanlar da eklenir.");
-  show($("sum"), true);
-  pairs($("sum"), [
-    ["1000 dolar oldu", num(equity, 0)], ["En düşük an", num(lowest, 0)], ["Hedefe varan", `${trades.length} / ${trades.length + (state.position ? 1 : 0)}`],
-    ["Süzgeçten geçen sinyal", `${signals.length} / ${raw}`],
-  ]);
+function renderTrades({ trades, position }) {
+  const { signals, raw } = live.book, { rates } = live, { x, amount } = wallet, key = `${trades.length}|${signals.length}|${raw}|${position?.time}|${rates?.length}|${x}|${amount}`;
   if ($("trades").dataset.key === key) return;
   $("trades").dataset.key = key;
-  const side = (s) => (s === "LONG" ? "up" : "dn");
-  const rows = [...trades].reverse().map((t) => [
-    cell(t.side, side(t.side), when(closeOf(t.time))), cell(price(t.entry), "", `hedef ${price(t.target)}`), cell(signed(t.net), "", duration(t.exitTime - t.time), `en kötü ${signed(t.worst, 1)}`),
+  const net = (t) => t.net + fundingOf(t, rates ?? []), curve = [RULE.capital];
+  for (const t of trades) curve.push(curve.at(-1) * (1 + net(t)));
+  text($("since"), `Gerçek OKX mumlarıyla, belgenin başladığı günden beri, 300 mum stop ile. Sayfa kapalıyken olanlar da eklenir. ${rates ? "Bybit fonlaması kazançların içinde." : "Bybit’in geçmiş fonlaması okunamadı, kazançlara katılmadı."}`);
+  show($("sum"), true);
+  pairs($("sum"), [
+    ["1000 $, kaldıraçsız", num(curve.at(-1), 0)], [`${num(amount, amount % 1 ? 2 : 0)} $, ${x}x, toplam`, usd(trades.reduce((sum, t) => sum + wallet.of(t, rates).money, 0))],
+    ["Hedefe değen", `${trades.filter((t) => t.hit).length} / ${trades.length}`], ["Süzgeçten geçen sinyal", `${signals.length} / ${raw}`],
   ]);
-  if (state.position) rows.unshift([cell(state.position.side, side(state.position.side), when(closeOf(state.position.time))), cell(price(state.position.entry), "", `hedef ${price(state.position.target)}`), cell("–", "", "hâlâ açık")]);
+  const side = (s) => (s === "LONG" ? "up" : "dn");
+  const rows = [...trades].reverse().map((t) => {
+    const { money, wiped } = wallet.of(t, rates);
+    return [
+      cell(t.side, side(t.side), when(closeOf(t.time)), duration(t.exitTime - t.time)), cell(price(t.entry), "", `hedef ${price(t.target)}`, t.hit ? "hedefe değdi" : "300 mum, stop"),
+      cell(signed(net(t)), net(t) < 0 ? "dn" : "", wiped ? `${usd(money)}, bitti` : usd(money), `en kötü ${signed(t.worst, 1)}`),
+    ];
+  });
+  if (position) rows.unshift([cell(position.side, side(position.side), when(closeOf(position.time))), cell(price(position.entry), "", `hedef ${price(position.target)}`), cell("–", "", "hâlâ açık")]);
   $("trades").replaceChildren(rows.length ? table(["Yön", "Giriş", "Net"], rows) : el("p", "mut gap", "Henüz işlem yok."));
 }
 
@@ -81,7 +78,7 @@ function render() {
   text($("stat"), live.heardAt === null ? "Bağlanıyor" : old ? `Bağlantı yok, son veri ${hhmm(live.heardAt + live.offset)}` : "OKX bağlı");
   $("dot").style.background = live.heardAt === null ? "var(--amb)" : old ? "var(--dn)" : "var(--up)";
   if (!live.ready) return;
-  const { bars, position } = live.book.state, current = live.forming ?? bars.at(-1), d = decision(view());
+  const { bars } = live.book.state, current = live.forming ?? bars.at(-1), d = decision(view());
   text($("px"), price(current.c));
   text($("word"), d.word);
   tone($("word"), `word ${old ? "mut" : d.tone}`);
@@ -91,28 +88,29 @@ function render() {
   show($("rows"), true);
   pairs($("rows"), d.rows);
   text($("clock"), old || !live.forming ? "" : `Mum kapanışına ${minutes(closeOf(live.forming.t) - now())}`);
-  const trade = position ?? live.book.trades.at(-1);
-  drawChart($("cv"), { bars, forming: live.forming, ashi: live.ashi, trade, open: Boolean(position) });
-  renderTrades();
+  const settled = settle(live.book, live.forming);
+  drawChart($("cv"), { bars, forming: live.forming, ashi: live.ashi, trade: settled.position ?? settled.trades.at(-1), open: Boolean(settled.position) });
+  wallet.render({ position: settled.position, current, ticker: funding.value, now: now(), rates: live.rates });
+  renderTrades(settled);
 }
 
 function renderTest(t) {
-  const stuck = t.starts.filter((s) => s.open), { open, alone, toss } = t;
-  $("risk").replaceChildren(el("b", "", "Zarar durdurma yok. "), `İki yıllık denemede ${t.starts.length} ayrı başlangıcın ${stuck.length} tanesinde bir işlem hedefe varmadan takılı kaldı. En uzunu ${open.days} gündür açık ve ${pct(Math.abs(open.net), 1)} zararda.`);
+  const lost = t.starts.filter((s) => s.worth < RULE.capital), closed = t.targets + t.stops;
+  $("risk").replaceChildren(el("b", "", "Bu kural iki yılda zarar etti. "), `${closed} işlemin ${t.targets} tanesi hedefe değdi, ${t.stops} tanesi 300 mumda stop oldu. Buna rağmen kaldıraçsız 1000 dolar ${num(t.worth)} dolara indi. En kötü stop `, el("span", "nb", `${signed(t.worst.net / 100, 1)}.`));
   show($("risk"), true);
   text($("period"), `22 Aralık 2024 ile 22 Aralık 2026 arası, gerçek OKX mumları. ${num(t.signals)} sinyalin ${num(t.passed)} tanesi süzgeçten geçti.`);
-  const line = (name, key) => [name, pct(alone[key], 1), pct(toss[key], 1)];
+  pairs($("facts"), [
+    ["Hedefe değen", `${pct(t.targets / closed * 100, 1)}`], ["Başa baş için gereken", pct(t.needed, 1)], ["Doğru işlem, ortalama", signed(t.gain / 100)], ["Stop, ortalama", signed(-t.loss / 100)],
+  ]);
+  const line = (name, key) => [name, pct(t.alone[key], 1), pct(t.toss[key], 1)];
   $("numbers").replaceChildren(
-    table(["Sinyaller tek tek", "Bu kural", "Yazı tura"], [
-      line("1 günde hedefe vardı", "day"), line("7 günde vardı", "week"), line("30 günde vardı", "month"), line("Önce %5’ten çok ters gitti", "over5"), line("Önce %25’ten çok ters gitti", "over25"),
-    ]),
-    el("p", "mut sm gap", "Yazı tura: rastgele anda, rastgele yöne, aynı uzaklıktaki hedefle girilen işlemler. İki sütun neredeyse aynı, yani hedefe varmak kuralın değil, yakın hedefin işi."),
+    table(["Sinyaller tek tek", "Bu kural", "Yazı tura"], [line("1 günde hedefe değdi", "day"), line("300 mumda değdi", "limit"), line("Önce %5’ten çok ters gitti", "over5")]),
+    el("p", "mut sm gap", "Yazı tura: rastgele anda, rastgele yöne, aynı uzaklıktaki hedefle girilen işlemler. İki sütun birbirine yakın, yani hedefe değmenin çoğu hedefin yakın olmasından gelir."),
     table(["Yönü bildi", "İsabet", "Sinyal"], Object.entries(t.direction).map(([m, x]) => [`${m} dakika sonra`, pct(x.hit, 1), num(x.n)])),
     el("p", "mut sm gap", "MEXC’in 10, 30 ve 60 dakikalık tahminleri için uygun değil: yön isabeti yarıdan az."),
   );
-  $("starts").replaceChildren(...t.starts.map((s) => { const li = el("li", s.open ? "bad" : "", `${shortMonth(s.from)} ${new Date(s.from).getUTCFullYear() % 100}`); li.append(el("b", "", num(s.worth))); return li; }));
-  const hard = t.starts.filter((s) => !s.open).reduce((a, b) => (b.worst < a.worst ? b : a));
-  text($("verdict"), `Baştan başlayan hesap ${t.targets} hedefe vardı, sonra ${day(open.time)} ${new Date(open.time).getUTCFullYear()} tarihli ${open.side} işlemi takıldı: giriş ${price(open.entry)}, hedef ${price(open.target)}. 1000 dolar ${num(t.worth)} dolara indi. Kırmızı olmayanlar da rahat değildi: ${shortMonth(hard.from)} ${new Date(hard.from).getUTCFullYear()} başlangıcında bir işlem yolda ${pct(-hard.worst, 1)} ters gitti.`);
+  $("starts").replaceChildren(...t.starts.map((s) => { const li = el("li", s.worth < RULE.capital ? "bad" : "", `${shortMonth(s.from)} ${new Date(s.from).getUTCFullYear() % 100}`); li.append(el("b", "", num(s.worth))); return li; }));
+  text($("verdict"), `${t.starts.length} başlangıcın ${lost.length} tanesi zararda bitti.`);
 }
 
 segment("kind", [["0", "Normal"], ["1", "Heikin Ashi"]], () => Number(live.ashi), (v) => { live.ashi = v === "1"; render(); });
@@ -122,7 +120,9 @@ $("sound").addEventListener("change", () => remember(SOUND, $("sound").checked ?
 document.addEventListener("click", () => { if ($("sound").checked) unlockSound(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { live.clockKnown = false; pull(); } });
 addEventListener("resize", render);
-fetch("deneme.json", { cache: "no-cache" }).then((r) => r.json()).then((t) => { renderTest(t); show($("test"), true); }).catch(() => {});
+fetch("deneme.json", { cache: "no-cache" }).then((r) => r.json()).then((t) => { renderTest(t); show($("test"), true); wallet.learn(t); render(); }).catch(() => {});
 setInterval(render, 1000);
 setInterval(pull, POLL_MS);
+setInterval(pullRates, FUNDING_MS);
 pull();
+pullRates();

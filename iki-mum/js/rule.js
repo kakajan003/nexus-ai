@@ -1,6 +1,6 @@
-// "2 Mum Kırılım HA" with the liquidity filter: ETH, 15 minutes, target only. A state machine fed with one closed candle at a time.
+// "2 Mum Kırılım HA" with the liquidity filter: ETH, 15 minutes. A trade ends at the first touch of its target, or at the close of bar 300 after its entry. A state machine fed with one closed candle at a time.
 export const RULE = Object.freeze({
-  version: "iki-mum-1.0", barMs: 900000, pivot: 3, multiplier: 2, window: 96, reach: 0.03, fee: 0.00055, capital: 1000,
+  version: "iki-mum-2.0", barMs: 900000, pivot: 3, multiplier: 2, window: 96, reach: 0.03, limit: 300, fee: 0.00055, capital: 1000,
 });
 const { pivot: P, window: W } = RULE;
 // The liquidity window looks back 96 bars, and a swing at its edge needs 3 more on its left.
@@ -55,6 +55,15 @@ export function adverse({ side, entry }, bar) {
   return Math.min(0, side === "LONG" ? bar.l / entry - 1 : 1 - bar.h / entry);
 }
 
+/** Open time of the last bar a trade may see. */
+export const stopBar = ({ time }) => time + RULE.limit * RULE.barMs;
+
+/** The trade after its last bar: filled at the target, or stopped at the close when `price` is null. */
+export function closed(position, bar, price) {
+  const exit = price ?? bar.c;
+  return { ...position, exitTime: bar.t, exit, hit: price !== null, net: netOf(position.side, position.entry, exit) };
+}
+
 /** Feeds one closed bar { t, o, h, l, c } in the order of the document. Changes `state`; returns { exit, signal }, each null when nothing happened. */
 export function step(state, bar, mayEnter = true) {
   const { bars } = state, last = bars.at(-1);
@@ -68,8 +77,8 @@ export function step(state, bar, mayEnter = true) {
   if (state.position) {
     const price = fillOf(state.position, bar);
     state.position.worst = Math.min(state.position.worst, adverse(state.position, bar));
-    if (price !== null) {
-      exit = { ...state.position, exitTime: bar.t, exit: price, net: netOf(state.position.side, state.position.entry, price) };
+    if (price !== null || bar.t >= stopBar(state.position)) {
+      exit = closed(state.position, bar, price);
       state.position = null;
     }
   }

@@ -1,4 +1,5 @@
 """A second, separate reading of the rule of iki-mum/ (whole arrays, no shared code). Writes data/iki-mum/expected.csv.gz.
+A trade ends at its target or at the close of the 300th bar after its entry.
 
 Usage: python3 tools/iki-mum-check.py
 """
@@ -25,11 +26,18 @@ def swings(x, sign):
 
 ha_high, ha_low, real_high, real_low = swings(sH, 1), swings(sL, -1), swings(H, 1), swings(L, -1)
 last_high = last_low = u = d = position = None
-out = ["barTimeMs,side,entry,target,level,above,below,entered"]
+out = [["barTimeMs", "side", "entry", "target", "level", "above", "below", "entered", "exitTimeMs", "exit"]]
 for i in range(n):
     if position:
-        side, target = position
-        if (side == "LONG" and max(O[i], H[i]) >= target) or (side == "SHORT" and min(O[i], L[i]) <= target):
+        side, target, since, row = position
+        sign = 1 if side == "LONG" else -1
+        best = H[i] if sign > 0 else L[i]
+        if sign * best >= sign * target:
+            price = O[i] if sign * O[i] > sign * target else target
+        else:
+            price = C[i] if i - since == 300 else None
+        if price is not None:
+            out[row][8:] = [str(T[i]), f"{price:.6f}"]
             position = None
     long = u is not None and sC[i] > sO[i] and sC[i] > u["high"]
     short = d is not None and sC[i] < sO[i] and sC[i] < d["low"]
@@ -41,8 +49,8 @@ for i in range(n):
         target = sH[i] + 2.0 * (u["high"] - u["open"]) if long else sL[i] - 2.0 * (d["open"] - d["low"])
         entered = (above > below if long else below > above) and position is None
         if entered:
-            position = (side, target)
-        out.append(f"{T[i]},{side},{C[i]:.2f},{target:.6f},{(u if long else d)['level']:.6f},{above},{below},{int(entered)}")
+            position = (side, target, i, len(out))
+        out.append([str(T[i]), side, f"{C[i]:.2f}", f"{target:.6f}", f"{(u if long else d)['level']:.6f}", str(above), str(below), str(int(entered)), "", ""])
     u = d = None
     j = i - 3
     if j >= 0 and ha_high[j]:
@@ -58,5 +66,5 @@ for i in range(n):
             d = {"level": last_low, "open": sO[i], "low": sL[i]}
         last_low = None
 with open(DATA / "expected.csv.gz", "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as f:
-    f.write(("\n".join(out) + "\n").encode())
+    f.write(("\n".join(",".join(r) for r in out) + "\n").encode())
 print(len(out) - 1, "signals")
