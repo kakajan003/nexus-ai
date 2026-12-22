@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname } from "node:path";
 import { SOCKETS } from "../js/config.js";
+import { messages, restCandles } from "../test/market.mjs";
 import { mexcRest, okxRest, samples } from "../test/samples.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -33,12 +34,52 @@ export async function openBrowser() {
   };
 }
 
+function watchErrors(page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (!/Failed to load resource|WebSocket connection to|blocked by CORS/.test(m.text())) errors.push(m.text()); });
+  return errors;
+}
+
+/** Opens the live site at a moment of the recorded candles. `dead` lists feeds (or "rest") that do not work. */
+export async function openLive(site, { start, viewport, dead = [], path = "" }) {
+  const page = await (await site.browser.newContext({ viewport })).newPage();
+  const errors = watchErrors(page), timers = new Set(), down = new Set(dead);
+  const opened = Date.now();
+  let skipped = 0;
+  const now = () => start + Date.now() - opened + skipped;
+  await page.clock.install({ time: start });
+  await page.route((url) => url.hostname !== "127.0.0.1", async (route) => {
+    if (down.has("rest")) await route.abort("connectionrefused");
+    else await route.fulfill({ json: restCandles(route.request().url(), now()), headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.routeWebSocket(/^wss:/, (ws) => {
+    const { id } = SOCKETS.find((s) => new URL(s.url).href === new URL(ws.url()).href);
+    const send = () => {
+      if (down.has(id)) { ws.close(); return; }
+      for (const coin of ["BTC", "ETH"]) for (const text of messages[id](coin, now())) ws.send(text);
+    };
+    ws.onMessage(() => send());
+    const timer = setInterval(send, 250);
+    timers.add(timer);
+    ws.onClose(() => clearInterval(timer));
+  });
+  const stop = () => timers.forEach(clearInterval);
+  page.on("close", stop);
+  site.browser.on("disconnected", stop);
+  await page.goto(site.base + path);
+  return {
+    page, errors, down,
+    skip: async (ms) => { skipped += ms; await page.clock.fastForward(ms); },
+    until: (pattern, timeout = 15000) => page.waitForFunction(
+      ([source, flags]) => new RegExp(source, flags).test(document.querySelector("#pcs")?.textContent), [pattern.source, pattern.flags], { timeout }),
+  };
+}
+
 /** `mode` is "blocked" (every exchange refused) or "working" (sample messages). Shortens the 60 s test. */
 export async function preparePage(browser, mode, viewport) {
   const page = await (await browser.newContext({ viewport })).newPage();
-  const errors = [], external = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => { if (!/Failed to load resource|WebSocket connection to|blocked by CORS/.test(m.text())) errors.push(m.text()); });
+  const errors = watchErrors(page), external = [];
   await page.route("**/js/config.js", async (route) => {
     const body = await readFile(new URL("js/config.js", ROOT), "utf8");
     await route.fulfill({ contentType: "text/javascript", body: body.replace("TEST_DURATION_MS = 60000", `TEST_DURATION_MS = ${TEST_SECONDS * 1000}`) });

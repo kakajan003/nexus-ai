@@ -1,4 +1,5 @@
 // Turns raw exchange messages into { coins, ts, index, channel } or null when they carry no usable data.
+// Candle messages add `candles`, ticker messages add `last`.
 
 const number = (x) => (x === null || x === "" || typeof x === "boolean" ? NaN : Number(x));
 const positive = (x) => number(x) > 0 && Number.isFinite(number(x));
@@ -14,10 +15,19 @@ function mexc(m) {
   return coin && result(m.channel, coin, m.ts, number(m.data.price));
 }
 
-function okxCandle(m) {
-  const row = m.arg?.channel === "candle5m" && m.data?.[0];
+/** One OKX candle row, or null. Volume is volCcy, index 6. */
+export function okxRow(row) {
   if (!Array.isArray(row) || row.length < 9 || !row.slice(0, 5).every(positive)) return null;
-  return result("candle5m", coinOf(m.arg.instId), null);
+  const v = number(row[6]);
+  if (!Number.isFinite(v) || v < 0) return null;
+  const [t, o, h, l, c] = row.slice(0, 5).map(Number);
+  return { t, o, h, l, c, v, confirmed: String(row[8]) === "1" };
+}
+
+function okxCandle(m) {
+  if (m.arg?.channel !== "candle5m" || !Array.isArray(m.data)) return null;
+  const candles = m.data.map(okxRow).filter(Boolean);
+  return candles.length ? { ...result("candle5m", coinOf(m.arg.instId), null), candles } : null;
 }
 
 function okxPublic(m) {
@@ -29,7 +39,8 @@ function okxPublic(m) {
   }
   const field = { tickers: "last", trades: "px", "index-tickers": "idxPx", "open-interest": "oi" }[channel];
   if (!field || !positive(d[field])) return null;
-  return result(channel, coinOf(m.arg.instId), d.ts, channel === "index-tickers" ? number(d.idxPx) : null);
+  const parsed = result(channel, coinOf(m.arg.instId), d.ts, channel === "index-tickers" ? number(d.idxPx) : null);
+  return channel === "tickers" ? { ...parsed, last: number(d.last) } : parsed;
 }
 
 function binance(m) {
@@ -72,7 +83,7 @@ export function subscriptionError(text) {
 /** OKX REST candles, newest first, as { count, newest, gaps }. */
 export function parseOkxRows(body) {
   if (body?.code !== "0" || !Array.isArray(body.data)) throw new Error(`OKX kodu ${body?.code}`);
-  const times = body.data.filter((r) => r.length >= 9 && r.slice(0, 5).every(positive)).map((r) => Number(r[0]));
+  const times = body.data.map(okxRow).filter(Boolean).map((c) => c.t);
   const gaps = times.slice(1).filter((t, k) => times[k] - t !== 300000).length;
   return { count: times.length, newest: times[0] ?? null, gaps };
 }

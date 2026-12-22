@@ -1,4 +1,4 @@
-export const SITE_VERSION = "0.1.0";
+export const SITE_VERSION = "0.2.0";
 export const RULE_VERSION = "core-1.0.0";
 export const COINS = ["BTC", "ETH"];
 export const HORIZONS = [10, 30, 60];
@@ -50,7 +50,8 @@ export const SOCKETS = Object.freeze([
     subscribe: ["BTC_USDT", "ETH_USDT"].map((symbol) => (
       { method: "sub.index.price", param: { symbol }, gzip: false })),
     ping: JSON.stringify({ method: "ping" }), pingMs: 15000,
-    slowMs: 4000, staleMs: 10000,
+    // Pushed only on change. The longest silence measured was 4.2 s.
+    slowMs: 6000, staleMs: 15000,
   },
   {
     id: "okxCandle", label: "OKX mumları", critical: true,
@@ -70,6 +71,8 @@ export const SOCKETS = Object.freeze([
         { channel: "liquidation-orders", instType: "SWAP" },
       ],
     }],
+    // The live page asks only for what it shows; trades alone would cost about 100 MB an hour.
+    liveSubscribe: [{ op: "subscribe", args: [...args("tickers", swaps), ...args("index-tickers", spots)] }],
     ping: "ping", pingMs: 20000,
     slowMs: 4000, staleMs: 10000,
   },
@@ -98,6 +101,22 @@ export const SOCKETS = Object.freeze([
     slowMs: 10000, staleMs: 30000,
   },
 ]);
+
+export const LIVE_FEEDS = ["mexcIndex", "okxCandle", "okxPublic"];
+export const LIVE = Object.freeze({
+  historyCandles: 1800, keepCandles: 2300, dayCandles: 288,
+  firstPage: 300, repairPage: 100,
+  retryMs: [1000, 2000, 4000, 8000, 15000], openTimeoutMs: 10000,
+  confirmAskMs: 3000, confirmGiveUpMs: 10000,
+  entryMs: 60000, armedMs: 90000, resultMs: 300000,
+  // Time for index messages stamped before a moment to arrive.
+  settleWaitMs: 1500,
+  indexMemoryMs: 900000,
+  // Older missed signals have no open horizon left.
+  catchUpMs: 3600000,
+  jumpMs: 5000, stuckMs: 6000,
+  versionCheckMs: 600000,
+});
 
 const OKX_REST = "https://www.okx.com/api/v5/market";
 const MEXC_REST = "https://contract.mexc.com/api/v1/contract/kline/index_price";

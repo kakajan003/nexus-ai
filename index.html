@@ -8,14 +8,35 @@
 <title>NEXUS AI</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M3 19V3l16 16V3' fill='none' stroke='%23b7a4ff' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/start.js"></script>
 </head>
-<body>
-<nav><div class="w narrow"><a class="logo" href="./"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 19V3l16 16V3" fill="none" stroke="#b7a4ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>NEXUS AI</a></div></nav>
-<main class="w narrow">
-<h1>Canlı ekran henüz kurulmadı</h1>
-<p class="mut">Önce borsa verilerinin telefonuna ulaşıp ulaşmadığını ölçelim. Canlı ekran bu testin sonucuna göre kurulacak.</p>
-<a class="btn main" href="test.html">Bağlantı testini aç</a>
-<footer>Geçmiş isabet, gelecekte kazanç garantisi değildir. Bu ekran yatırım tavsiyesi vermez.</footer>
-</main>
+<body class="app">
+<nav><div class="w"><span class="logo"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 19V3l16 16V3" fill="none" stroke="#b7a4ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>NEXUS AI</span>
+<div class="links"><a href="#panel">Panel</a><a href="#analiz">Analiz</a><a href="#olaylar">Olaylar</a><a href="#karne">Karne</a></div>
+<button class="stat" id="bstat" type="button" aria-expanded="false" aria-controls="psrc"><span class="dot" id="sdot"></span><span id="stxt">Bağlanıyor</span></button><span class="age" id="age"></span>
+<button type="button" class="ic" id="bset" aria-label="Ayarlar" aria-expanded="false" aria-controls="pset"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg></button></div></nav>
+<div class="w">
+<div class="card note" id="update" hidden><span>Yeni sürüm var</span><button type="button" id="reload">Yenile</button></div>
+<div class="card note" id="notice" role="status" hidden></div>
+<div class="card pan" id="psrc" hidden><h3>Bağlantılar</h3><p class="sm mut">Senin internetinden hangi kaynağın açıldığını gösterir.</p><div class="src" id="src"></div><p class="sm hint"><a class="mut" href="test.html">Bağlantı testini aç</a></p></div>
+<div class="card pan" id="pset" hidden><h3>Ayarlar</h3><label for="pay" class="sm mut">MEXC kazanç oranı: <b id="payv" style="color:var(--ink)"></b>, başabaş isabet <b id="bev" style="color:var(--ink)"></b></label><input type="range" id="pay" step="1"><p class="sm mut">Olasılık başabaşın altına inerse yön BEKLE olur. Kilitlenmiş sinyal değişmez.</p></div>
+</div>
+<main class="w"><div id="panel" class="mkt"><p class="mut wide" id="boot">Açılıyor. Bir dakika içinde açılmazsa sayfayı yenile.</p></div>
+<div class="hz" id="hz" role="group" aria-label="Tahmin süresi"></div>
+<div class="two" id="pcs"></div>
+
+<section aria-labelledby="hg"><div class="head"><h2 id="hg">Fiyat grafiği</h2><div class="ctl"><div class="seg" id="ca" role="group" aria-label="Coin"></div><div class="seg" id="ct" role="group" aria-label="Mum süresi"></div></div></div>
+<div class="card"><svg id="cv" role="img" aria-label="Mum grafiği"></svg><div class="tip" id="ctip"></div></div></section>
+
+<section id="analiz" aria-labelledby="ha"><div class="head"><h2 id="ha">Sinyal analizi</h2><div class="seg" id="aa" role="group" aria-label="Analiz edilen coin"></div></div>
+<div class="an"><div class="card" id="dets"></div><div class="card" id="cons"></div></div></section>
+
+<section id="olaylar" aria-labelledby="ho"><div class="head"><h2 id="ho">Olaylar ve haberler</h2><span class="sm mut">Saatler Aşkabat saatiyle</span></div>
+<div class="ev" id="ev"></div>
+<p class="sm mut hint">Olaylar yön vermez, yalnızca uyarır.</p></section>
+
+<section id="karne" aria-labelledby="hk"><div class="head"><h2 id="hk">Karne</h2><div class="seg" id="kt" role="group" aria-label="Karne türü"></div></div><div class="pf"><div class="card" id="kl"></div><div class="card" id="kr"></div></div></section>
+<footer>Geçmiş isabet, gelecekte kazanç garantisi değildir. Bu ekran yatırım tavsiyesi vermez. <span id="ver"></span></footer></main>
+<div class="tabs"><a href="#panel"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10 10 3l7 7v7H3z"/></svg>Panel</a><a href="#analiz"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17v-5M10 17V3M16 17V8"/></svg>Analiz</a><a href="#olaylar"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 5h14v12H3zM3 9h14M7 2v4M13 2v4"/></svg>Olaylar</a><a href="#karne"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 10 4 4 8-9"/></svg>Karne</a></div>
 </body>
 </html>
