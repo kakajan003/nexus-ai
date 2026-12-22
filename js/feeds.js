@@ -145,6 +145,11 @@ export class Feeds {
     return this.env.now() + (this.offsets.length ? Math.max(...this.offsets) : 0);
   }
 
+  /** True once an exchange has told the time. The phone's own clock is used only when none of them can be reached. */
+  get clockReady() {
+    return this.offsets.length > 0 || [this.sockets.mexcIndex, this.sockets.okxPublic].every((s) => s.failures > 0);
+  }
+
   onOpen(feedId) {
     if (feedId === "okxCandle") for (const coin of COINS) this.fill(coin);
   }

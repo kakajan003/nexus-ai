@@ -4,7 +4,7 @@ import { messages, restCandles } from "./market.mjs";
 /** A clock, sockets and REST that run as fast as the machine allows. */
 export class VirtualWorld {
   constructor(start) {
-    Object.assign(this, { time: start, timers: new Map(), nextId: 1, sockets: new Set(), dead: new Set(), frozen: false, restDown: false, phoneError: 0, noConfirm: false });
+    Object.assign(this, { time: start, timers: new Map(), nextId: 1, sockets: new Set(), dead: new Set(), openingMs: {}, frozen: false, restDown: false, phoneError: 0, noConfirm: false });
     this.env = {
       now: () => this.time + this.phoneError,
       setTimeout: (fn, ms) => { const id = this.nextId++; this.timers.set(id, { at: this.time + ms, fn }); return id; },
@@ -25,7 +25,7 @@ export class VirtualWorld {
       socket.live = true;
       this.sockets.add(socket);
       socket.onopen();
-    }, 100);
+    }, this.openingMs[id] ?? 100);
     return socket;
   }
 

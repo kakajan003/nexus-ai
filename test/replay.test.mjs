@@ -221,6 +221,21 @@ test("a wrong phone clock changes nothing", async () => {
   assert.equal(core.view(coin).state, "SIGNAL");
 });
 
+test("a wrong phone clock cannot make a late signal look new while the exchanges' clocks are on their way", async () => {
+  for (const reachable of [true, false]) {
+    const world = new VirtualWorld(close + 70000);
+    world.phoneError = -95000;
+    for (const id of ["mexcIndex", "okxPublic"]) {
+      if (reachable) world.openingMs[id] = 4000;
+      else world.dead.add(id);
+    }
+    const core = await start(world), states = new Set();
+    await world.runTo(close + 80000, () => states.add(core.view(coin).state));
+    assert.equal(core.records.has(signal.id), true);
+    if (reachable) assert.deepEqual([core.records.get(signal.id).late, states.has("SIGNAL"), states.has("LATE")], [true, false, true]);
+  }
+});
+
 test("history survives a REST outage at the start", async () => {
   const world = new VirtualWorld(close - 120000);
   world.restDown = true;

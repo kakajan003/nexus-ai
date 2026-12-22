@@ -18,10 +18,9 @@ export class Core {
 
   async start() {
     this.lastTick = this.resumedAt = this.env.now();
-    const saved = await this.save(() => this.store.getSetting("screen"));
+    const [saved] = await Promise.all([this.save(() => this.store.getSetting("screen")), this.save(() => this.loadRecords())]);
     if (HORIZONS.includes(saved?.horizon)) this.settings.horizon = saved.horizon;
     if (saved?.payout >= PAYOUT.min && saved.payout <= PAYOUT.max) this.settings.payout = saved.payout;
-    await this.save(() => this.loadRecords());
     this.feeds.start();
     this.tick();
   }
@@ -88,7 +87,7 @@ export class Core {
 
   evaluate(coin) {
     const { feeds } = this, state = this.coins[coin];
-    if (!feeds.complete(coin) || !feeds.upToDate(coin) || feeds.candleFeed(coin) !== "fresh") return;
+    if (!feeds.clockReady || !feeds.complete(coin) || !feeds.upToDate(coin) || feeds.candleFeed(coin) !== "fresh") return;
     const { run } = feeds.series[coin];
     const last = run.length - 1;
     if (run[last].t <= state.evaluated) return;
