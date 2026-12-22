@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SITE_VERSION, SOCKETS, mexcIndexUrl, okxCandlesUrl } from "../js/config.js";
+import { LISTENERS, openInterestUrl, SITE_VERSION, SOCKETS, mexcIndexUrl, okxCandlesUrl } from "../js/config.js";
 import { parseMessage, parseMexcRows, parseOkxRows, subscriptionError } from "../js/messages.js";
 import { probeRest } from "../js/probe.js";
 import { mexcRest, okxRest, samples } from "./samples.mjs";
@@ -51,7 +51,7 @@ test("a REST failure is told apart: CORS, unreachable, HTTP error", async () => 
 
 test("the pages allow exactly the hosts in config.js, and versions agree", () => {
   const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-  const urls = [...SOCKETS.map((s) => s.url), okxCandlesUrl("x"), mexcIndexUrl("x", 0, 1)];
+  const urls = [...[...SOCKETS, ...LISTENERS].map((s) => s.url), okxCandlesUrl("x"), mexcIndexUrl("x", 0, 1), openInterestUrl("BTC", 1)];
   const hosts = [...new Set(urls.map((u) => `${new URL(u).protocol}//${new URL(u).host}`))].sort();
   for (const page of ["index.html", "test.html"]) {
     assert.deepEqual(/connect-src 'self' ([^";]+)/.exec(read(page))[1].split(" ").sort(), hosts);

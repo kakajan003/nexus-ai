@@ -1,4 +1,4 @@
-import { CANDLE_MS, HORIZONS, LADDER, LIVE, PROB, RULE_VERSION, SILENT_VERSION, ZONES } from "./config.js";
+import { CANDLE_MS, HORIZONS, LADDER, LIVE, PROB, DET_VERSION, RULE_VERSION, SILENT_VERSION, ZONES } from "./config.js";
 import { arrivalOdds, breakEven } from "./engine.js";
 
 const MINUTE = 60000;
@@ -50,6 +50,11 @@ export function makeRecord(coin, evaluation, now, { payout, strength = null, eve
 export function makeSilentRecord(coin, note, now, { event = null }) {
   const { side, openTime, close, S, sigma, arms, score } = note;
   return { ...blank(SILENT_VERSION, coin, side, openTime, now, event, () => ({})), inputs: { close, S, sigma, arms, score } };
+}
+
+/** What the listeners saw at the close of a candidate. Settled like the others, to learn whether their answers mean anything. */
+export function makeWitness(coin, { side, openTime, close, S, push }, det, now, { event = null, valid = false }) {
+  return { ...blank(DET_VERSION, coin, side, openTime, now, event, () => ({})), inputs: { close, S, push, valid }, det };
 }
 
 /** Records written by site 0.2.0 had one entry window of a minute and no label. */

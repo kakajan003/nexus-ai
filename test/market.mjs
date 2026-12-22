@@ -38,6 +38,32 @@ export const messages = {
   ],
 };
 
+const wallet = (n) => `0x${String(n).padStart(40, "0")}`;
+/** What the listeners would hear while a candle forms: the aggressive side is the candle's, a big ask or bid ahead of it is gone after three minutes. */
+export const tape = {
+  okxTape: (coin, now) => {
+    const c = formingAt(coin, now);
+    if (!c) return [];
+    const p = priceAt(coin, now), up = priceAt(coin, now + 1) >= p, swap = `${coin}-USDT-SWAP`, ts = String(now), size = (n) => String(n);
+    const trade = (instId, side, sz) => text({ arg: { channel: "trades", instId }, data: [{ instId, px: String(p), sz: size(sz), side, ts }] });
+    const level = (k) => [String(p * (1 + k * 0.0002)), size(k * (up ? 1 : -1) === 10 && now % CANDLE < 180000 ? 900 : 10), "0", "1"], ks = Array.from({ length: 20 }, (_, k) => k + 1);
+    return [
+      trade(swap, up ? "buy" : "sell", 90), trade(swap, up ? "sell" : "buy", 20), trade(`${coin}-USDT`, up ? "sell" : "buy", 1),
+      text({ arg: { channel: "books", instId: swap }, action: "snapshot", data: [{ asks: ks.map(level), bids: ks.map((k) => level(-k)), ts, seqId: now, prevSeqId: -1 }] }),
+    ];
+  },
+  binance: (coin, now) => [text({ data: { e: "markPriceUpdate", E: now, s: `${coin}USDT`, p: String(priceAt(coin, now)) } })],
+  bybit: (coin, now) => [text({ topic: `tickers.${coin}USDT`, type: "delta", ts: now, data: { symbol: `${coin}USDT`, lastPrice: String(priceAt(coin, now)) } })],
+  coinbase: (coin, now) => [text({ channel: "market_trades", timestamp: new Date(now).toISOString(), events: [{ type: "update", trades: [{ product_id: `${coin}-USD`, price: String(priceAt(coin, now)), size: "1", side: "BUY" }] }] })],
+  hyperliquid: (coin, now) => ["B", "A"].map((side) => text({ channel: "trades", data: [{ coin, side, px: String(priceAt(coin, now)), sz: "1", time: now, tid: now, users: [wallet(now % 7), wallet(now % 5)] }] })),
+};
+
+/** Bybit's open interest: falls a little every five minutes. */
+export function openInterest(q) {
+  const end = Math.floor(Number(q.get("endTime")) / CANDLE) * CANDLE;
+  return { retCode: 0, result: { list: Array.from({ length: Number(q.get("limit")) }, (_, k) => ({ timestamp: String(end - k * CANDLE), openInterest: String(50000 + k * 10 + (k % 3)) })) } };
+}
+
 /** One-minute index candles: newest first, older than `after`, at most 100, only finished ones confirmed. */
 function restMinutes(q, now) {
   const coin = q.get("instId").slice(0, 3), data = [];
@@ -52,6 +78,7 @@ function restMinutes(q, now) {
 /** Answers like OKX: newest first, the recent endpoint reaches back 1,440 candles. */
 export function restCandles(url, now) {
   const q = new URL(url).searchParams, history = url.includes("history-candles");
+  if (url.includes("open-interest")) return openInterest(q);
   if (url.includes("history-index-candles")) return restMinutes(q, now);
   const coin = q.get("instId").slice(0, 3);
   const current = Math.floor(now / CANDLE) * CANDLE;

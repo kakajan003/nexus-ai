@@ -17,10 +17,10 @@ export const browserEnv = {
 const retryDelay = (failures) => LIVE.retryMs[Math.min(Math.max(failures, 1), LIVE.retryMs.length) - 1];
 
 /** One WebSocket that keeps itself alive. Ages, not socket state, decide whether it works. */
-class LiveSocket {
-  constructor(feed, env, onMessage, onOpen) {
+export class LiveSocket {
+  constructor(feed, env, onMessage, onOpen, parse = parseMessage) {
     Object.assign(this, {
-      feed, env, onMessage, onOpen, socket: null, generation: 0, failures: 0, everOpened: false, open: false,
+      feed, env, onMessage, onOpen, parse, socket: null, generation: 0, failures: 0, everOpened: false, open: false,
       lastAt: null, coinAt: {}, aliveAt: env.now(), errors: 0, timer: null, pingTimer: null,
     });
   }
@@ -63,7 +63,7 @@ class LiveSocket {
         fail();
         return;
       }
-      this.ping(mine);
+      if (this.feed.ping) this.ping(mine);
       this.onOpen(this.feed.id);
     };
     socket.onmessage = (e) => { if (mine === this.generation) this.receive(e.data); };
@@ -80,7 +80,7 @@ class LiveSocket {
 
   receive(text) {
     try {
-      const message = parseMessage(this.feed.id, text);
+      const message = this.parse(this.feed.id, text);
       if (!message) return;
       this.lastAt = this.aliveAt = this.env.now();
       this.failures = 0;
@@ -89,6 +89,14 @@ class LiveSocket {
     } catch {
       this.errors++;
     }
+  }
+
+  stop() {
+    this.generation++;
+    this.open = false;
+    this.env.clearTimeout(this.timer);
+    this.env.clearTimeout(this.pingTimer);
+    try { this.socket?.close(); } catch { this.errors++; }
   }
 
   /** A socket that is open but silent is replaced. */

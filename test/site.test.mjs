@@ -121,6 +121,25 @@ describe("live site", { concurrency: 4 }, () => {
     await Promise.all([finish(one), finish(two)]);
   });
 
+  test("Kim itiyor? listens only when switched on, answers in words, stays on after a reload, and can be switched off", async () => {
+    const s = await live({ start: close - 3000000, device: IPHONE }), { page } = s;
+    await s.until(/LONG|SHORT|BEKLE/);
+    assert.equal(await page.textContent("#kimst"), "Kapalı");
+    assert.equal(await page.locator("#kimrows .det").count(), 0);
+    await page.check("#listen");
+    await page.waitForFunction(() => /^5\/5 kaynak, \d+,\d MB$/.test(document.querySelector("#kimst").textContent));
+    assert.match(await page.textContent("#kimsum"), /^Dinleniyor\.|^Son itme/);
+    assert.equal(await page.locator("#kimrows .det").count(), 7);
+    await page.reload();
+    await page.waitForFunction(() => /^5\/5 kaynak/.test(document.querySelector("#kimst").textContent));
+    assert.ok(await page.isChecked("#listen"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.uncheck("#listen");
+    await page.waitForFunction(() => document.querySelector("#kimst").textContent === "Kapalı");
+    assert.match(await page.textContent("#kimrec"), /^Kayıt: 0 biten aday, bir şey söylemek için 600 gerekli\. Bu izler karara karışmaz\.$/);
+    await finish(s);
+  });
+
   test("sound is off until it is asked for, and stays on after a reload", async () => {
     const s = await live({ start: close - 80000 }), { page } = s;
     await s.until(/Hazırlan/);

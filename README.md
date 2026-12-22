@@ -4,7 +4,7 @@ BTC ve ETH için 10, 30 ve 60 dakikalık yön tahmini yapan kişisel site. Geçm
 
 Site: https://kakajan003.github.io/nexus-ai/
 
-**Durum:** 3. aşama. Canlı ekran, canlı karne ve sesli uyarı çalışıyor. “Kim itiyor?” kartı sıradaki aşamada gelecek.
+**Durum:** 4. aşama. Canlı ekran, canlı karne, sesli uyarı ve “Kim itiyor?” kartı çalışıyor. Kart sessizdir, sinyali etkilemez ve yalnızca sen açınca dinler.
 
 ## Ekranda ne görürsün
 
