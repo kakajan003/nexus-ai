@@ -32,8 +32,8 @@ export function exchange(sample = loadSample()) {
   };
 }
 
-/** Opens trend/ at a moment of the sample. `s.down` cuts OKX off. */
-export async function openTrend(site, { start, width = 390, phone = width < 760, answer = exchange() }) {
+/** Opens trend/, or another page that reads OKX, at a moment of the sample. `s.down` cuts OKX off. */
+export async function openTrend(site, { start, width = 390, phone = width < 760, answer = exchange(), path = "trend/" }) {
   const context = await site.browser.newContext({ viewport: { width, height: 844 }, ...(phone ? IPHONE : {}) }), page = await context.newPage();
   const errors = watchErrors(page), opened = Date.now(), s = { page, errors, down: false, skipped: 0, asked: [] };
   await page.clock.install({ time: start });
@@ -46,6 +46,6 @@ export async function openTrend(site, { start, width = 390, phone = width < 760,
   });
   s.skip = async (ms) => { s.skipped += ms; await page.clock.fastForward(ms); };
   s.until = (id, pattern, timeout = 20000) => page.waitForFunction(([node, source]) => new RegExp(source).test(document.getElementById(node).textContent), [id, pattern.source], { timeout });
-  await page.goto(`${site.base}trend/`);
+  await page.goto(`${site.base}${path}`);
   return s;
 }

@@ -3,6 +3,7 @@ import { day, hhmm, num, pct } from "../../js/format.js";
 import { beep, unlockSound } from "../../js/sound.js";
 import { COINS } from "./coins.js";
 import { barsBetween, clockOffset, hoursBetween } from "./feed.js";
+import { cell, draw, pairs, table } from "./parts.js";
 import { RULE, netOf } from "./rule.js";
 import { Track } from "./track.js";
 import { duration, isNew, line, price, signal, signed, toneOf, usd, when } from "./words.js";
@@ -34,25 +35,6 @@ function announce() {
     const last = trades.at(-1);
     if (last && now() - last.exitTime < RULE.lateMs) beep(`${coin}${last.exitTime}`, 1);
   }
-}
-
-/** Redraws a node only when what it says has changed. */
-function draw(node, content, build) {
-  const key = JSON.stringify(content);
-  if (node.dataset.key === key) return;
-  node.dataset.key = key;
-  node.replaceChildren(...build(content));
-}
-const pairs = (rows) => rows.map(([name, value]) => { const box = el("div"); box.append(el("dt", "", name), el("dd", "", value)); return box; });
-function cell(main, className = "", ...small) {
-  const td = el("td");
-  td.append(el("span", className, main), ...small.map((s) => el("small", "", s)));
-  return td;
-}
-function table(head, rows) {
-  const node = el("table"), row = (cells) => { const tr = el("tr"); tr.append(...cells); return tr; };
-  node.append(row(head.map((h) => el("th", "", h))), ...rows.map(row));
-  return node;
 }
 
 function renderNow() {
