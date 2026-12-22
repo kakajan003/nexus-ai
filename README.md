@@ -53,6 +53,12 @@ https://kakajan003.github.io/nexus-ai/usdtd/
 
 ETH için 4 saatlik bir trade kuralı, yalnızca LONG. NEXUS’un kararına karışmaz. USDT.D (piyasadaki paranın USDT’de bekleyen kısmı) kendi ortalamasının altına inince LONG der, üstüne çıkınca kapattırır. Karar günde altı kez değişebilir: 01:00, 05:00, 09:00, 13:00, 17:00 ve 21:00. Sinyal 1 gün geçerlidir, sayfayı açık tutmak gerekmez. **100 işlemin yaklaşık 76 tanesi küçük zararla biter, kazancı birkaç büyük yükseliş getirir,** ayrıntısı sayfanın kendisinde yazar.
 
+## Yedinci sayfa: ETH Yön
+
+https://kakajan003.github.io/nexus-ai/yon/
+
+ETH için LONG ve SHORT veren bir trade kuralı. NEXUS’un kararına karışmaz. Her 5 dakikalık mum kapanınca USDT.D ve BTC’ye bakar. USDT.D ortalamasının altında ve BTC ortalamasının üstündeyse LONG, ikisi de tersiyse SHORT der. Anlaşamazlarsa açık işlem sürer. Yön dönünce ses çalar, sayfanın açık olması gerekir. Sinyal 4 saat geçerlidir. **100 işlemin yaklaşık 81 tanesi küçük zararla biter, kazancı birkaç büyük hareket getirir,** ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
