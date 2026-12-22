@@ -22,7 +22,7 @@ describe("direction page", { concurrency: 3 }, () => {
     await s.until("word", /^SHORT$/);
     assert.match(await read(s, "why"), /^ETH için SHORT sinyali var\. (4 saat 0|3 saat 59) dk içinde girebilirsin\. LONG açıksa önce onu kapat\.$/);
     assert.match(await read(s, "rows"), /^Sinyal fiyatı2\.387,1ETH şimdi2\.387,1Sinyalden beri−%0,11Güvenlik stopu2\.578,1Sinyal saati5 Kas 19:00$/);
-    assert.match(await read(s, "needles"), /^ŞimdiOrtalamasıYönUSDT\.D%6,\d{3}%6,\d{3}SHORTBTC[\d.]+[\d.]+SHORT$/);
+    assert.match(await read(s, "needles"), /^ŞimdiOrtalamasıETH içinUSDT\.D%6,\d{3}%6,\d{3}SHORTBTC[\d.]+[\d.]+SHORT$/);
     assert.match(await read(s, "missing"), /^LONG’a dönmesi için USDT\.D %6,\d{3} altına inmeli, BTC [\d.]+ üstüne çıkmalı\. 5 dakikalık mum orada kapanmalı\.$/);
     await s.skip(5 * HOUR);
     await s.until("word", /^TUT$/);
