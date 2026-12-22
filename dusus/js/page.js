@@ -1,17 +1,17 @@
 import { $, el, show, text, tone } from "../../js/dom.js";
 import { day, hhmm, num, pct } from "../../js/format.js";
-import { beep, unlockSound } from "../../js/sound.js";
+import { beep } from "../../js/sound.js";
 import { COINS } from "../../trend/js/coins.js";
 import { candles, clockOffset } from "../../trend/js/feed.js";
 import { cell, draw, pairs, table } from "../../trend/js/parts.js";
+import { soundAndScreen } from "../../trend/js/switches.js";
 import { price, signed, usd, when } from "../../trend/js/words.js";
 import { RULE, netOf } from "./rule.js";
 import { Track, monthOf, together } from "./track.js";
 import { ENDED_MS, headline, isFresh, line, reminder, signal } from "./words.js";
 
-const POLL_MS = 5000, STALE_MS = 30000, ASLEEP_MS = 60000000, STAKE = 100, CAPITAL = 1000, SOUND = "dusus-sound", AWAKE = "dusus-awake";
-const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
-const tracks = COINS.map((coin) => new Track(coin, candles)), months = new Map(), live = { offset: 0, clockKnown: false, busy: false, lock: null };
+const POLL_MS = 5000, STALE_MS = 30000, ASLEEP_MS = 60000000, STAKE = 100, CAPITAL = 1000;
+const tracks = COINS.map((coin) => new Track(coin, candles)), months = new Map(), live = { offset: 0, clockKnown: false, busy: false };
 const now = () => Date.now() + live.offset, ready = (t) => t.heardAt !== null, stale = (t) => !ready(t) || now() - t.heardAt > STALE_MS;
 
 async function pull() {
@@ -111,24 +111,9 @@ function renderTest({ minute, main, other, to }) {
   text($("leverage"), `Kaldıraç tehlikelidir, çünkü stop yoktur. 2020’den beri koyulan paranın tamamını bitiren işlemler: 3x’te ${gone(main, 3)}, 5x’te ${gone(main, 5)}, 10x’te ${gone(main, 10)}, 20x’te ${gone(main, 20)}.`);
 }
 
-/** Keeps the screen on while the page is in front. The browser lets go of it whenever the page is hidden. */
-async function stayAwake() {
-  if (!$("awake").checked) { live.lock?.release(); live.lock = null; return; }
-  if (document.hidden || (live.lock && !live.lock.released)) return;
-  try { live.lock = await navigator.wakeLock.request("screen"); } catch { /* Low battery or no tap yet; the next tap asks again. */ }
-}
-
-function option(id, key, changed) {
-  $(id).checked = stored(key) === "1";
-  $(id).addEventListener("change", () => { try { localStorage.setItem(key, $(id).checked ? "1" : "0"); } catch { /* Asked again next time. */ } changed(); });
-}
-
 text($("version"), RULE.version);
-option("sound", SOUND, () => {});
-option("awake", AWAKE, stayAwake);
-show($("awake-row"), "wakeLock" in navigator);
-document.addEventListener("click", () => { if ($("sound").checked) unlockSound(); stayAwake(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { live.clockKnown = false; pull(); stayAwake(); } });
+soundAndScreen("dusus");
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { live.clockKnown = false; pull(); } });
 fetch("deneme.json", { cache: "no-cache" }).then((r) => r.json()).then(renderTest).then(() => show($("test"), true)).catch(() => {});
 setInterval(render, 1000);
 setInterval(pull, POLL_MS);

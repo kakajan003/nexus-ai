@@ -17,7 +17,7 @@ async function ask(path, query = "") {
 function candle(row) {
   const [t, o, h, l, c] = row.slice(0, 5).map(Number);
   if (![t, o, h, l, c].every((x) => Number.isFinite(x) && x > 0)) throw new Error("Unreadable candle");
-  return { t, h, l, c, closed: row[8] === "1" };
+  return { t, o, h, l, c, closed: row[8] === "1" };
 }
 
 /** Exchange time minus the clock of this device. */
