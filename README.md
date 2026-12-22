@@ -4,18 +4,24 @@ BTC ve ETH için 10, 30 ve 60 dakikalık yön tahmini yapan kişisel site. Geçm
 
 Site: https://kakajan003.github.io/nexus-ai/
 
-**Durum:** 2. aşama. Canlı ekran çalışıyor. Canlı karne, sesli uyarı ve dedektifler sonraki aşamalarda gelecek.
+**Durum:** 3. aşama. Canlı ekran, canlı karne ve sesli uyarı çalışıyor. “Kim itiyor?” kartı sıradaki aşamada gelecek.
 
 ## Ekranda ne görürsün
 
-- **BEKLE:** Şu an işlem yok.
+- **Deneme dönemi (en üstte):** İlk 100 canlı sinyal bitene kadar parasız izle. Sonra isabet düşerse orada **İşlem açma** yazar.
+- **BEKLE:** Şu an işlem yok. Altındaki **Eğilim** yazısı sinyal değildir, yazı turaya yakındır.
 - **Hazırlan (sarı yazı):** Mum böyle kapanırsa sinyal gelecek. Daha girme.
-- **LONG veya SHORT (parlak):** Sinyal kilitlendi, giriş için 60 saniyen var.
+- **LONG veya SHORT (parlak):** Sinyal kilitlendi. Alttaki çubuk, şimdi girersen olasılığın kaç olduğunu gösterir. 10 dakikalıkta 2, diğerlerinde 5 dakikan var. Erken giriş daha iyidir.
+- **Güçlü / Normal:** Güçlü yazan sinyal geçmişte biraz daha sık tuttu.
+- **Haber saati:** Önemli haberden yarım saat önce ve sonra sinyal açılmaz.
+- **Bu işlemi açtım:** MEXC’te işleme girince dokun. Sonucu Karne, Canlı, İşlemlerim bölümünde görürsün.
 - **LONG veya SHORT (soluk):** Giriş süresi doldu, yeni işlem açma.
 - **"Tahmin doğru çıktı" ya da "yanlış çıktı":** Biten tahminin sonucu. Yön 5 dakika daha parlak durur ama bu yeni sinyal değildir.
 - **Bağlantı koptu:** Veri eski, yeni yön gösterilmez. Açık sinyal varsa soluk durur.
 
-Sayfa açıkken çalışır. Telefon kilitliyken ya da başka uygulamadayken sinyal yakalamaz.
+Sayfa açıkken çalışır. Telefon kilitliyken ya da başka uygulamadayken haber veremez. Günde bir kez açarsan kaçan sinyalleri de sonucuyla karneye yazar.
+
+Kayıtlar yalnızca telefonunda durur. Ayarlardaki **Kayıtları dışa aktar** ile arada bir yedek al.
 
 ## Site açılmazsa
 

@@ -34,9 +34,7 @@ class DatabaseStore {
     }
   }
 
-  recent(sinceMs) {
-    return this.use("signals", "readonly", (table) => wait(table.index("closeTime").getAll(IDBKeyRange.lowerBound(sinceMs))));
-  }
+  all() { return this.use("signals", "readonly", (table) => wait(table.getAll())); }
 
   /** Returns the stored record: the given one, or the one another tab stored first. */
   add(record) {
@@ -68,7 +66,7 @@ class DatabaseStore {
 export class MemoryStore {
   constructor() { this.persistent = false; this.signals = new Map(); this.settings = new Map(); }
 
-  async recent(sinceMs) { return structuredClone([...this.signals.values()].filter((r) => r.closeTime >= sinceMs)); }
+  async all() { return structuredClone([...this.signals.values()]); }
 
   async add(record) {
     if (!this.signals.has(record.id)) this.signals.set(record.id, structuredClone(record));

@@ -1,4 +1,4 @@
-import { hhmm, money, num, pct, shortDay, DIGITS } from "./format.js";
+import { hhmm, money, num, pct, shortMonth, DIGITS } from "./format.js";
 
 const RIGHT = 66, VOLUME = 46, TOP = 22, AXIS = 24;
 const UP = "#22c985", DOWN = "#ef6868", GRID = "#23262c";
@@ -79,20 +79,20 @@ export function sparkline(values) {
   return values.map((v, i) => `${i ? "L" : "M"}${(i / Math.max(1, values.length - 1) * 100).toFixed(1)} ${(38 - (v - lo) / span * 36).toFixed(1)}`).join("");
 }
 
-const WEEK_LEFT = 34;
-export const weekAt = (svg, weeks, offsetX) => Math.min(weeks.length - 1, Math.max(0, Math.floor((offsetX - WEEK_LEFT) / ((svg.clientWidth - WEEK_LEFT) / weeks.length))));
+const BARS_LEFT = 34;
+export const barAt = (svg, bars, offsetX) => Math.min(bars.length - 1, Math.max(0, Math.floor((offsetX - BARS_LEFT) / ((svg.clientWidth - BARS_LEFT) / bars.length))));
 
-export function drawWeeks(svg, weeks, breakEven, chosen = null) {
+export function drawBars(svg, bars, breakEven, chosen = null) {
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W) return;
-  const y = (v) => 12 + (100 - v) / 100 * (H - 40), bw = (W - WEEK_LEFT) / weeks.length, x = (i) => WEEK_LEFT + i * bw + bw / 2;
+  const y = (v) => 12 + (100 - v) / 100 * (H - 40), bw = (W - BARS_LEFT) / bars.length, x = (i) => BARS_LEFT + i * bw + bw / 2;
   let o = "";
-  for (const v of [0, 25, 50, 75, 100]) o += `<path d="M${WEEK_LEFT} ${y(v)}H${W}" stroke="${GRID}"/><text x="0" y="${y(v) + 4}">${pct(v)}</text>`;
-  weeks.forEach((w, i) => {
-    const v = w.won / (w.won + w.lost) * 100, B = Math.min(24, bw - 4);
+  for (const v of [0, 25, 50, 75, 100]) o += `<path d="M${BARS_LEFT} ${y(v)}H${W}" stroke="${GRID}"/><text x="0" y="${y(v) + 4}">${pct(v)}</text>`;
+  bars.forEach((w, i) => {
+    const v = w.won / (w.won + w.lost) * 100, B = Math.max(6, Math.min(24, bw - 4));
     if (v > 0) o += `<path d="M${x(i) - B / 2} ${y(0)}V${y(v) + 4}q0-4 4-4h${B - 8}q4 0 4 4V${y(0)}z" fill="${v >= breakEven ? "#b7a4ff" : "#575267"}" ${chosen === i ? 'stroke="#f4f4f5"' : ""}/>`;
-    if (i % Math.ceil(56 / bw) === 0) o += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${shortDay(w.startMs)}</text>`;
+    if (i % Math.ceil(48 / bw) === 0) o += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${shortMonth(w.startMs)}</text>`;
   });
-  o += `<path d="M${WEEK_LEFT} ${y(breakEven)}H${W}" stroke="#f4f4f5" stroke-dasharray="5 4"/><text x="${W}" y="${y(100) + 14}" text-anchor="end" style="fill:#f4f4f5">Kesik çizgi başabaş, ${pct(breakEven, 1)}</text>`;
+  o += `<path d="M${BARS_LEFT} ${y(breakEven)}H${W}" stroke="#f4f4f5" stroke-dasharray="5 4"/><text x="${W}" y="${y(100) + 14}" text-anchor="end" style="fill:#f4f4f5">Kesik çizgi başabaş, ${pct(breakEven, 1)}</text>`;
   svg.innerHTML = o;
 }

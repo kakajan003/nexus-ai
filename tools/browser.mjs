@@ -41,9 +41,14 @@ function watchErrors(page) {
   return errors;
 }
 
+export const IPHONE = {
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/160.0.8195.43 Mobile/15E148 Safari/604.1",
+  isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+};
+
 /** Opens the live site at a moment of the recorded candles. `dead` lists feeds (or "rest") that do not work. */
-export async function openLive(site, { start, viewport, dead = [], path = "" }) {
-  const page = await (await site.browser.newContext({ viewport })).newPage();
+export async function openLive(site, { start, viewport, dead = [], path = "", events = null, device = {} }) {
+  const page = await (await site.browser.newContext({ viewport, ...device })).newPage();
   const errors = watchErrors(page), timers = new Set(), down = new Set(dead);
   const opened = Date.now();
   let skipped = 0;
@@ -53,6 +58,7 @@ export async function openLive(site, { start, viewport, dead = [], path = "" }) 
     if (down.has("rest")) await route.abort("connectionrefused");
     else await route.fulfill({ json: restCandles(route.request().url(), now()), headers: { "access-control-allow-origin": "*" } });
   });
+  if (events) await page.route("**/data/events.json", (route) => route.fulfill({ json: { events } }));
   await page.routeWebSocket(/^wss:/, (ws) => {
     const { id } = SOCKETS.find((s) => new URL(s.url).href === new URL(ws.url()).href);
     const send = () => {

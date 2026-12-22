@@ -1,328 +1,493 @@
 {
  "ruleVersion": "core-1.0.0",
- "source": "OKX 5m candles, settled on candle closes",
- "fromMs": 1789801800000,
- "toMs": 1797910200000,
- "breaks": 2433,
- "validSignals": 1029,
+ "silentVersion": "octo-2.0.0",
+ "source": "Signals from OKX 5m swap candles, results from Binance 1m spot closes",
+ "fromMs": 1735310400000,
+ "toMs": 1781791800000,
+ "days": 537,
  "horizons": {
   "10": {
    "total": {
-    "won": 671,
-    "lost": 356,
+    "won": 4146,
+    "lost": 2993,
     "tied": 2
    },
-   "coins": {
-    "BTC": {
-     "won": 364,
-     "lost": 205,
-     "tied": 1
-    },
-    "ETH": {
-     "won": 307,
-     "lost": 151,
-     "tied": 1
-    }
+   "strong": {
+    "won": 1948,
+    "lost": 1334,
+    "tied": 1
    },
-   "longestLosingStreak": 11,
-   "weekly": [
-    {
-     "startMs": 1789981800000,
-     "won": 63,
-     "lost": 25,
-     "tied": 0
-    },
-    {
-     "startMs": 1790586600000,
-     "won": 49,
-     "lost": 42,
-     "tied": 0
-    },
-    {
-     "startMs": 1791191400000,
-     "won": 43,
-     "lost": 25,
-     "tied": 0
-    },
-    {
-     "startMs": 1791796200000,
-     "won": 63,
-     "lost": 31,
-     "tied": 0
-    },
-    {
-     "startMs": 1792401000000,
-     "won": 61,
-     "lost": 26,
-     "tied": 0
-    },
-    {
-     "startMs": 1793005800000,
-     "won": 47,
-     "lost": 33,
-     "tied": 0
-    },
-    {
-     "startMs": 1793610600000,
-     "won": 54,
-     "lost": 28,
-     "tied": 0
-    },
-    {
-     "startMs": 1794215400000,
-     "won": 44,
-     "lost": 19,
-     "tied": 0
-    },
-    {
-     "startMs": 1794820200000,
-     "won": 55,
-     "lost": 26,
-     "tied": 1
-    },
-    {
-     "startMs": 1795425000000,
-     "won": 44,
-     "lost": 23,
-     "tied": 1
-    },
-    {
-     "startMs": 1796029800000,
-     "won": 38,
-     "lost": 18,
-     "tied": 0
-    },
-    {
-     "startMs": 1796634600000,
-     "won": 49,
-     "lost": 35,
-     "tied": 0
-    },
-    {
-     "startMs": 1797239400000,
-     "won": 56,
-     "lost": 22,
-     "tied": 0
-    },
-    {
-     "startMs": 1797844200000,
-     "won": 5,
-     "lost": 3,
-     "tied": 0
-    }
-   ]
-  },
-  "30": {
-   "total": {
-    "won": 632,
-    "lost": 395,
+   "normal": {
+    "won": 2198,
+    "lost": 1659,
+    "tied": 1
+   },
+   "minuteLate": {
+    "won": 3976,
+    "lost": 3162,
+    "tied": 3
+   },
+   "silent": {
+    "won": 2077,
+    "lost": 1637,
     "tied": 0
    },
    "coins": {
     "BTC": {
-     "won": 348,
-     "lost": 221,
+     "won": 2239,
+     "lost": 1678,
      "tied": 0
     },
     "ETH": {
-     "won": 284,
-     "lost": 174,
+     "won": 1907,
+     "lost": 1315,
+     "tied": 2
+    }
+   },
+   "longestLosingStreak": 20,
+   "monthly": [
+    {
+     "startMs": 1733011200000,
+     "won": 37,
+     "lost": 28,
      "tied": 0
+    },
+    {
+     "startMs": 1735689600000,
+     "won": 275,
+     "lost": 205,
+     "tied": 0
+    },
+    {
+     "startMs": 1738368000000,
+     "won": 232,
+     "lost": 124,
+     "tied": 0
+    },
+    {
+     "startMs": 1740787200000,
+     "won": 248,
+     "lost": 172,
+     "tied": 0
+    },
+    {
+     "startMs": 1743465600000,
+     "won": 228,
+     "lost": 146,
+     "tied": 0
+    },
+    {
+     "startMs": 1746057600000,
+     "won": 285,
+     "lost": 175,
+     "tied": 0
+    },
+    {
+     "startMs": 1748736000000,
+     "won": 233,
+     "lost": 189,
+     "tied": 0
+    },
+    {
+     "startMs": 1751328000000,
+     "won": 273,
+     "lost": 210,
+     "tied": 0
+    },
+    {
+     "startMs": 1754006400000,
+     "won": 301,
+     "lost": 222,
+     "tied": 2
+    },
+    {
+     "startMs": 1756684800000,
+     "won": 232,
+     "lost": 226,
+     "tied": 0
+    },
+    {
+     "startMs": 1759276800000,
+     "won": 254,
+     "lost": 170,
+     "tied": 0
+    },
+    {
+     "startMs": 1761955200000,
+     "won": 263,
+     "lost": 182,
+     "tied": 0
+    },
+    {
+     "startMs": 1764547200000,
+     "won": 174,
+     "lost": 143,
+     "tied": 0
+    },
+    {
+     "startMs": 1767225600000,
+     "won": 183,
+     "lost": 125,
+     "tied": 0
+    },
+    {
+     "startMs": 1769904000000,
+     "won": 209,
+     "lost": 159,
+     "tied": 0
+    },
+    {
+     "startMs": 1772323200000,
+     "won": 233,
+     "lost": 155,
+     "tied": 0
+    },
+    {
+     "startMs": 1775001600000,
+     "won": 178,
+     "lost": 135,
+     "tied": 0
+    },
+    {
+     "startMs": 1777593600000,
+     "won": 200,
+     "lost": 133,
+     "tied": 0
+    },
+    {
+     "startMs": 1780272000000,
+     "won": 108,
+     "lost": 94,
+     "tied": 0
+    }
+   ],
+   "firstPackage": {
+    "won": 671,
+    "lost": 356,
+    "tied": 2
+   }
+  },
+  "30": {
+   "total": {
+    "won": 4122,
+    "lost": 3017,
+    "tied": 2
+   },
+   "strong": {
+    "won": 1954,
+    "lost": 1327,
+    "tied": 2
+   },
+   "normal": {
+    "won": 2168,
+    "lost": 1690,
+    "tied": 0
+   },
+   "minuteLate": {
+    "won": 4083,
+    "lost": 3056,
+    "tied": 2
+   },
+   "silent": {
+    "won": 2105,
+    "lost": 1609,
+    "tied": 0
+   },
+   "coins": {
+    "BTC": {
+     "won": 2250,
+     "lost": 1667,
+     "tied": 0
+    },
+    "ETH": {
+     "won": 1872,
+     "lost": 1350,
+     "tied": 2
     }
    },
    "longestLosingStreak": 12,
-   "weekly": [
+   "monthly": [
     {
-     "startMs": 1789981800000,
-     "won": 71,
-     "lost": 17,
-     "tied": 0
-    },
-    {
-     "startMs": 1790586600000,
-     "won": 44,
-     "lost": 47,
-     "tied": 0
-    },
-    {
-     "startMs": 1791191400000,
-     "won": 42,
-     "lost": 26,
-     "tied": 0
-    },
-    {
-     "startMs": 1791796200000,
-     "won": 55,
-     "lost": 39,
-     "tied": 0
-    },
-    {
-     "startMs": 1792401000000,
-     "won": 56,
-     "lost": 31,
-     "tied": 0
-    },
-    {
-     "startMs": 1793005800000,
-     "won": 38,
-     "lost": 42,
-     "tied": 0
-    },
-    {
-     "startMs": 1793610600000,
-     "won": 46,
-     "lost": 36,
-     "tied": 0
-    },
-    {
-     "startMs": 1794215400000,
-     "won": 39,
-     "lost": 24,
-     "tied": 0
-    },
-    {
-     "startMs": 1794820200000,
-     "won": 58,
-     "lost": 24,
-     "tied": 0
-    },
-    {
-     "startMs": 1795425000000,
-     "won": 47,
-     "lost": 21,
-     "tied": 0
-    },
-    {
-     "startMs": 1796029800000,
-     "won": 30,
-     "lost": 26,
-     "tied": 0
-    },
-    {
-     "startMs": 1796634600000,
-     "won": 49,
-     "lost": 35,
-     "tied": 0
-    },
-    {
-     "startMs": 1797239400000,
-     "won": 53,
+     "startMs": 1733011200000,
+     "won": 40,
      "lost": 25,
      "tied": 0
     },
     {
-     "startMs": 1797844200000,
-     "won": 4,
-     "lost": 2,
+     "startMs": 1735689600000,
+     "won": 267,
+     "lost": 213,
+     "tied": 0
+    },
+    {
+     "startMs": 1738368000000,
+     "won": 222,
+     "lost": 134,
+     "tied": 0
+    },
+    {
+     "startMs": 1740787200000,
+     "won": 249,
+     "lost": 171,
+     "tied": 0
+    },
+    {
+     "startMs": 1743465600000,
+     "won": 221,
+     "lost": 153,
+     "tied": 0
+    },
+    {
+     "startMs": 1746057600000,
+     "won": 253,
+     "lost": 206,
+     "tied": 1
+    },
+    {
+     "startMs": 1748736000000,
+     "won": 247,
+     "lost": 175,
+     "tied": 0
+    },
+    {
+     "startMs": 1751328000000,
+     "won": 260,
+     "lost": 223,
+     "tied": 0
+    },
+    {
+     "startMs": 1754006400000,
+     "won": 298,
+     "lost": 226,
+     "tied": 1
+    },
+    {
+     "startMs": 1756684800000,
+     "won": 253,
+     "lost": 205,
+     "tied": 0
+    },
+    {
+     "startMs": 1759276800000,
+     "won": 228,
+     "lost": 196,
+     "tied": 0
+    },
+    {
+     "startMs": 1761955200000,
+     "won": 267,
+     "lost": 178,
+     "tied": 0
+    },
+    {
+     "startMs": 1764547200000,
+     "won": 175,
+     "lost": 142,
+     "tied": 0
+    },
+    {
+     "startMs": 1767225600000,
+     "won": 189,
+     "lost": 119,
+     "tied": 0
+    },
+    {
+     "startMs": 1769904000000,
+     "won": 204,
+     "lost": 164,
+     "tied": 0
+    },
+    {
+     "startMs": 1772323200000,
+     "won": 236,
+     "lost": 152,
+     "tied": 0
+    },
+    {
+     "startMs": 1775001600000,
+     "won": 194,
+     "lost": 119,
+     "tied": 0
+    },
+    {
+     "startMs": 1777593600000,
+     "won": 196,
+     "lost": 137,
+     "tied": 0
+    },
+    {
+     "startMs": 1780272000000,
+     "won": 123,
+     "lost": 79,
      "tied": 0
     }
-   ]
+   ],
+   "firstPackage": {
+    "won": 632,
+    "lost": 395,
+    "tied": 0
+   }
   },
   "60": {
    "total": {
-    "won": 595,
-    "lost": 429,
+    "won": 3955,
+    "lost": 3184,
+    "tied": 2
+   },
+   "strong": {
+    "won": 1866,
+    "lost": 1417,
+    "tied": 0
+   },
+   "normal": {
+    "won": 2089,
+    "lost": 1767,
+    "tied": 2
+   },
+   "minuteLate": {
+    "won": 3937,
+    "lost": 3202,
+    "tied": 2
+   },
+   "silent": {
+    "won": 2090,
+    "lost": 1623,
     "tied": 1
    },
    "coins": {
     "BTC": {
-     "won": 332,
-     "lost": 235,
+     "won": 2149,
+     "lost": 1767,
      "tied": 1
     },
     "ETH": {
-     "won": 263,
-     "lost": 194,
-     "tied": 0
+     "won": 1806,
+     "lost": 1417,
+     "tied": 1
     }
    },
    "longestLosingStreak": 16,
-   "weekly": [
+   "monthly": [
     {
-     "startMs": 1789981800000,
-     "won": 60,
-     "lost": 28,
-     "tied": 0
-    },
-    {
-     "startMs": 1790586600000,
-     "won": 41,
-     "lost": 50,
-     "tied": 0
-    },
-    {
-     "startMs": 1791191400000,
-     "won": 37,
-     "lost": 30,
-     "tied": 1
-    },
-    {
-     "startMs": 1791796200000,
-     "won": 55,
-     "lost": 39,
-     "tied": 0
-    },
-    {
-     "startMs": 1792401000000,
-     "won": 54,
-     "lost": 33,
-     "tied": 0
-    },
-    {
-     "startMs": 1793005800000,
-     "won": 42,
-     "lost": 38,
-     "tied": 0
-    },
-    {
-     "startMs": 1793610600000,
-     "won": 54,
-     "lost": 28,
-     "tied": 0
-    },
-    {
-     "startMs": 1794215400000,
-     "won": 40,
-     "lost": 23,
-     "tied": 0
-    },
-    {
-     "startMs": 1794820200000,
-     "won": 50,
-     "lost": 32,
-     "tied": 0
-    },
-    {
-     "startMs": 1795425000000,
-     "won": 39,
+     "startMs": 1733011200000,
+     "won": 36,
      "lost": 29,
      "tied": 0
     },
     {
-     "startMs": 1796029800000,
-     "won": 25,
-     "lost": 31,
+     "startMs": 1735689600000,
+     "won": 252,
+     "lost": 228,
      "tied": 0
     },
     {
-     "startMs": 1796634600000,
-     "won": 46,
-     "lost": 38,
+     "startMs": 1738368000000,
+     "won": 216,
+     "lost": 140,
      "tied": 0
     },
     {
-     "startMs": 1797239400000,
-     "won": 48,
-     "lost": 30,
+     "startMs": 1740787200000,
+     "won": 237,
+     "lost": 183,
      "tied": 0
     },
     {
-     "startMs": 1797844200000,
-     "won": 4,
-     "lost": 0,
+     "startMs": 1743465600000,
+     "won": 216,
+     "lost": 158,
+     "tied": 0
+    },
+    {
+     "startMs": 1746057600000,
+     "won": 251,
+     "lost": 209,
+     "tied": 0
+    },
+    {
+     "startMs": 1748736000000,
+     "won": 208,
+     "lost": 214,
+     "tied": 0
+    },
+    {
+     "startMs": 1751328000000,
+     "won": 261,
+     "lost": 222,
+     "tied": 0
+    },
+    {
+     "startMs": 1754006400000,
+     "won": 283,
+     "lost": 242,
+     "tied": 0
+    },
+    {
+     "startMs": 1756684800000,
+     "won": 235,
+     "lost": 223,
+     "tied": 0
+    },
+    {
+     "startMs": 1759276800000,
+     "won": 219,
+     "lost": 205,
+     "tied": 0
+    },
+    {
+     "startMs": 1761955200000,
+     "won": 265,
+     "lost": 180,
+     "tied": 0
+    },
+    {
+     "startMs": 1764547200000,
+     "won": 172,
+     "lost": 143,
+     "tied": 2
+    },
+    {
+     "startMs": 1767225600000,
+     "won": 180,
+     "lost": 128,
+     "tied": 0
+    },
+    {
+     "startMs": 1769904000000,
+     "won": 194,
+     "lost": 174,
+     "tied": 0
+    },
+    {
+     "startMs": 1772323200000,
+     "won": 226,
+     "lost": 162,
+     "tied": 0
+    },
+    {
+     "startMs": 1775001600000,
+     "won": 193,
+     "lost": 120,
+     "tied": 0
+    },
+    {
+     "startMs": 1777593600000,
+     "won": 187,
+     "lost": 146,
+     "tied": 0
+    },
+    {
+     "startMs": 1780272000000,
+     "won": 124,
+     "lost": 78,
      "tied": 0
     }
-   ]
+   ],
+   "firstPackage": {
+    "won": 595,
+    "lost": 429,
+    "tied": 1
+   }
   }
  }
 }

@@ -12,12 +12,12 @@ Personal BTC/ETH direction site for 10, 30 and 60 minutes. Static files on GitHu
 ## Rules that are never broken
 
 1. The rule in `SPEC.md` section 3 is frozen (`core-1.0.0`). No new filter, no changed constant, no "improvement". If you have an idea, describe it and wait.
-2. `data/candles-5m.csv` and `data/expected-signals.csv` are never edited. If a test disagrees with them, the code is wrong.
+2. `data/candles-5m.csv`, `data/expected-signals.csv` and everything in `data/octo/` are never edited. `data/history-2y.csv` is only written by `tools/history.mjs`. If a test disagrees with them, the code is wrong.
 3. Never weaken, skip or delete a test to make it pass.
 4. No invented data. No sample number may reach the site. Unknown is "–".
-5. Past accuracy and live accuracy are never mixed. No sentence promises profit.
+5. Past accuracy and live accuracy are never mixed. No sentence promises profit. Percentages come from the days the rule had never seen, never from the 94 days it was built on.
 6. A locked signal is never changed or deleted.
-7. Silent detectors never influence a decision.
+7. Silent detectors and the silent rule `octo-2.0.0` never influence a decision. The label Güçlü/Normal only chooses the probability.
 8. The site loads nothing from third-party hosts except the exchange data in `SPEC.md` 5.1.
 9. No secret of any kind in this public repository.
 
