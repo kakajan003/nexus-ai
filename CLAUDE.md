@@ -23,7 +23,7 @@ Personal BTC/ETH direction site for 10, 30 and 60 minutes. Static files on GitHu
 
 ## The second page, `iki-mum/`
 
-"2 Mum Kırılım", the user's own ETH 15-minute rule, built from their document of 22 December 2026. A page of its own at `/nexus-ai/iki-mum/`; it shares only `js/format.js`, `js/dom.js`, `js/sound.js` and the fonts, and it never influences NEXUS. Its rule (`iki-mum-2.0`: the document's rule plus the stop at bar 300 that the user asked for) is frozen like the other one. `data/iki-mum/expected.csv.gz` comes from a second, separate implementation (`tools/iki-mum-check.py`); if they disagree, find out why. `iki-mum/deneme.json` is only written by `tools/iki-mum.mjs`. The rule lost money over two years, so that result stays above the card. Its live funding comes from Bybit; when Bybit is silent the page says so and shows "–".
+"2 Mum Kırılım", the user's own ETH 15-minute rule, built from their document of 22 December 2026. A page of its own at `/nexus-ai/iki-mum/`; it shares only `js/format.js`, `js/dom.js`, `js/sound.js` and the fonts, and it never influences NEXUS. Its rule (`iki-mum-3.0`: the document's signals unchanged; the entry waits at the broken level, no stop, out at bar 100, as the user asked) is frozen like the other one. `data/iki-mum/expected.csv.gz` comes from a second, separate implementation (`tools/iki-mum-check.py`); if they disagree, find out why. `iki-mum/deneme.json` is only written by `tools/iki-mum.mjs`. The rule made no money over two years (1000 became 988), so that result stays above the card. Its live funding comes from Bybit; when Bybit is silent the page says so and shows "–".
 
 ## How to work
 

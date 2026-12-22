@@ -1,5 +1,6 @@
 """A second, separate reading of the rule of iki-mum/ (whole arrays, no shared code). Writes data/iki-mum/expected.csv.gz.
-A trade ends at its target or at the close of the 300th bar after its entry.
+A signal waits at the level it broke, for 100 bars or until the target is touched. A trade ends at its target,
+counted from the bar after its entry, or at the close of the 100th bar after its entry.
 
 Usage: python3 tools/iki-mum-check.py
 """
@@ -25,8 +26,8 @@ def swings(x, sign):
 
 
 ha_high, ha_low, real_high, real_low = swings(sH, 1), swings(sL, -1), swings(H, 1), swings(L, -1)
-last_high = last_low = u = d = position = None
-out = [["barTimeMs", "side", "entry", "target", "level", "above", "below", "entered", "exitTimeMs", "exit"]]
+last_high = last_low = u = d = order = position = None
+out = [["barTimeMs", "side", "close", "target", "level", "above", "below", "ordered", "entryTimeMs", "entry", "exitTimeMs", "exit"]]
 for i in range(n):
     if position:
         side, target, since, row = position
@@ -35,10 +36,19 @@ for i in range(n):
         if sign * best >= sign * target:
             price = O[i] if sign * O[i] > sign * target else target
         else:
-            price = C[i] if i - since == 300 else None
+            price = C[i] if i - since == 100 else None
         if price is not None:
-            out[row][8:] = [str(T[i]), f"{price:.6f}"]
+            out[row][10:] = [str(T[i]), f"{price:.6f}"]
             position = None
+    elif order:
+        side, target, level, since, row = order
+        sign = 1 if side == "LONG" else -1
+        back, best = (L[i], H[i]) if sign > 0 else (H[i], L[i])
+        if sign * back <= sign * level:
+            out[row][8:10] = [str(T[i]), f"{min(O[i], level) if sign > 0 else max(O[i], level):.6f}"]
+            position, order = (side, target, i, row), None
+        elif sign * best >= sign * target or i - since == 100:
+            order = None
     long = u is not None and sC[i] > sO[i] and sC[i] > u["high"]
     short = d is not None and sC[i] < sO[i] and sC[i] < d["low"]
     if long or short:
@@ -47,10 +57,11 @@ for i in range(n):
         below = sum(real_low[p] and C[i] > L[p] >= C[i] * 0.97 and min(L[p + 1:i + 1]) > L[p] for p in window)
         side = "LONG" if long else "SHORT"
         target = sH[i] + 2.0 * (u["high"] - u["open"]) if long else sL[i] - 2.0 * (d["open"] - d["low"])
-        entered = (above > below if long else below > above) and position is None
-        if entered:
-            position = (side, target, i, len(out))
-        out.append([str(T[i]), side, f"{C[i]:.2f}", f"{target:.6f}", f"{(u if long else d)['level']:.6f}", str(above), str(below), str(int(entered)), "", ""])
+        ordered = (above > below if long else below > above) and position is None
+        level = (u if long else d)["level"]
+        if ordered:
+            order = (side, target, level, i, len(out))
+        out.append([str(T[i]), side, f"{C[i]:.2f}", f"{target:.6f}", f"{level:.6f}", str(above), str(below), str(int(ordered)), "", "", "", ""])
     u = d = None
     j = i - 3
     if j >= 0 and ha_high[j]:

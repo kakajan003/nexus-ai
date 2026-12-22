@@ -27,7 +27,7 @@ Kayıtlar yalnızca telefonunda durur. Ayarlardaki **Kayıtları dışa aktar** 
 
 https://kakajan003.github.io/nexus-ai/iki-mum/
 
-ETH için 15 dakikalık ayrı bir kural. NEXUS’un kararına karışmaz. İşlem hedefe değince kapanır, değmezse 300 mum (3 gün 3 saat) sonra stop olur. Para, kaldıraç (x) ve canlı Bybit fonlaması ile hesap yapar. **İki yıllık denemede zarar etti,** ayrıntısı sayfanın kendisinde yazar.
+ETH için 15 dakikalık ayrı bir kural. NEXUS’un kararına karışmaz. Sinyal gelince fiyatın kırılım seviyesine dönmesini bekler, orada girer. İşlem hedefe değince kapanır, değmezse 100 mum (1 gün 1 saat) sonra kapanır. Zarar durdurma yoktur. Para, kaldıraç (x) ve canlı Bybit fonlaması ile hesap yapar. **İki yıllık denemede para kazandırmadı (1000 dolar 988 oldu),** ayrıntısı sayfanın kendisinde yazar.
 
 ## Site açılmazsa
 
