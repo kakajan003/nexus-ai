@@ -3,22 +3,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { START, feed, freshBook, readBook } from "../iki-mum/js/book.js";
-import { RULE, fillOf, freshState, heikinAshi, liquidity, netOf, step } from "../iki-mum/js/rule.js";
-import { decision, duration } from "../iki-mum/js/words.js";
-import { account, buildTest, loadBars } from "../tools/iki-mum.mjs";
+import { RULE, closed, fillOf, freshState, heikinAshi, liquidity, netOf, step } from "../iki-mum/js/rule.js";
+import { mergeTicker } from "../iki-mum/js/funding.js";
+import { fundingOf, liquidationMove, readAmount, resultOf, totalOf } from "../iki-mum/js/money.js";
+import { decision, duration, settle, usd } from "../iki-mum/js/words.js";
+import { account, buildTest, loadBars, loadRates } from "../tools/iki-mum.mjs";
 
 const bars = loadBars(), M = RULE.barMs, near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const expected = gunzipSync(readFileSync(new URL("../data/iki-mum/expected.csv.gz", import.meta.url))).toString().trim().split("\n").slice(1).map((l) => l.split(","));
 
-test("two years: every signal, target, count and entry is the one of the separate implementation", () => {
-  const { all } = account(bars);
+test("two years: every signal, target, count, entry and exit is the one of the separate implementation", () => {
+  const { all, book } = account(bars), ends = new Map(book.trades.map((t) => [t.time, [String(t.exitTime), t.exit.toFixed(6)]]));
   assert.equal(all.length, 1342);
   assert.equal(expected.length, all.length);
   all.forEach((s, k) => assert.deepEqual(
-    [s.time, s.side, s.entry.toFixed(2), s.target.toFixed(6), s.level.toFixed(6), s.above, s.below, Number(s.entered)].map(String), expected[k]));
+    [s.time, s.side, s.entry.toFixed(2), s.target.toFixed(6), s.level.toFixed(6), s.above, s.below, Number(s.entered), ...(s.entered ? ends.get(s.time) : ["", ""])].map(String), expected[k]));
+  assert.deepEqual([book.trades.length, book.trades.filter((t) => t.hit).length], [245, 209]);
 });
 
-test("the document's own rows: the two trades on real OKX candles, and the net of all thirteen", () => {
+test("the document's own rows, which the stop does not touch: the two trades on real OKX candles, and the net of all thirteen", () => {
   const { book } = account(bars.filter((b) => b.t >= START));
   const at = (d, h, m) => Date.UTC(2026, 11, d, h, m), of = (t) => book.trades.find((x) => x.time === t);
   for (const [time, entry, target, exit, held, net] of [
@@ -99,6 +102,61 @@ test("the target order fills at the open when the price jumped over it", () => {
   assert.deepEqual([fillOf(short, { o: 94, h: 96, l: 93 }), fillOf(short, { o: 100, h: 101, l: 95 }), fillOf(short, { o: 100, h: 130, l: 95.1 })], [94, 95, null]);
 });
 
+test("no target within 300 bars: out at the close of bar 300, not one bar earlier, whatever it costs", () => {
+  const run = (last) => {
+    const s = prepared({ position: { side: "LONG", time: 7 * M, entry: 100, target: 200, worst: 0 } });
+    for (let k = 8; k < 307; k++) assert.equal(step(s, flat(k * M, 90)).exit, null, `bar ${k - 7}`);
+    return step(s, last).exit;
+  };
+  const stop = run(flat(307 * M, 95));
+  assert.deepEqual([stop.hit, stop.exit, stop.exitTime, stop.net < -0.05], [false, 95, 307 * M, true]);
+  near(stop.worst, -0.1, 1e-9);
+  assert.equal(run(flat(307 * M, 101)).hit, false, "in profit it ends as well");
+  const late = run({ t: 307 * M, o: 100, h: 200, l: 100, c: 150 });
+  assert.deepEqual([late.hit, late.exit], [true, 200], "a touch in the last bar still counts");
+});
+
+test("a touch closes the trade at once on the page, with the numbers the closed candle gives later", () => {
+  const book = freshBook(), at = Date.UTC(2026, 11, 22, 3, 0), last = bars.find((b) => b.t === at);
+  for (const b of bars.filter((x) => x.t >= START && x.t < at)) feed(book, b);
+  assert.equal(settle(book, { ...last, h: last.o, l: last.o }).position, book.state.position);
+  const early = settle(book, last), before = JSON.stringify(book);
+  assert.equal(JSON.stringify(book), before);
+  assert.equal(early.position, null);
+  feed(book, last);
+  assert.deepEqual(early.trades, book.trades);
+});
+
+test("money: size, liquidation, funding, and never more than the margin", () => {
+  // 10x LONG at 100 with 0.5% maintenance: 10 of margin, gone near 90.5.
+  near(liquidationMove("LONG", 10) * 100, 9.498, 0.001);
+  near(liquidationMove("SHORT", 10) * 100, 9.393, 0.001);
+  near(liquidationMove("LONG", 100) * 100, 0.448, 0.001);
+  assert.ok(liquidationMove("LONG", 1) === 1);
+  const trade = { side: "LONG", net: 0.01, worst: -0.05, funding: -0.001 };
+  near(resultOf(trade, 10, 200).money, 18, 1e-9);
+  assert.deepEqual(resultOf(trade, 20, 200), { wiped: true, money: -200 });
+  assert.deepEqual(resultOf({ side: "SHORT", net: -0.6, worst: -0.4 }, 2, 50), { wiped: false, money: -50 });
+  const all = totalOf([trade, { ...trade, worst: -0.2 }], 10, 100);
+  assert.deepEqual([all.wiped, Math.round(all.money)], [1, -91]);
+  // Open from the close of the entry bar to the close of the exit bar; LONG pays a positive rate.
+  const rates = [[M, 0.5], [2 * M, 0.001], [3 * M, -0.0004], [5 * M, 0.5]], held = { time: M, exitTime: 4 * M };
+  near(fundingOf({ side: "LONG", ...held }, rates), -0.0006, 1e-12);
+  near(fundingOf({ side: "SHORT", ...held }, rates), 0.0006, 1e-12);
+  assert.equal(fundingOf({ side: "SHORT", ...held }, []), 0);
+  assert.deepEqual(["100", " 1.500 ", "12,5", "12.5", "1.234.567", "20 $", "", "0", "abc", "-5", "1e9"].map(readAmount), [100, 1500, 12.5, 12.5, null, 20, null, null, null, null, null]);
+  assert.deepEqual([usd(12.345), usd(-1234.5), usd(0)], ["+12,35 $", "−1.235 $", "0,00 $"]);
+});
+
+test("Bybit's ticker: a full message, then only what changed; foreign and empty fields change nothing", () => {
+  const first = mergeTicker({}, { topic: "tickers.ETHUSDT", type: "snapshot", data: { fundingRate: "-0.00005", nextFundingTime: "1797926400000", fundingIntervalHour: "8" } });
+  assert.deepEqual(first, { rate: -0.00005, next: 1797926400000, hours: 8 });
+  assert.deepEqual(mergeTicker(first, { topic: "tickers.ETHUSDT", type: "delta", data: { fundingRate: "0.0001" } }), { ...first, rate: 0.0001 });
+  assert.deepEqual(mergeTicker(first, { topic: "tickers.ETHUSDT", type: "delta", data: { fundingRate: "", markPrice: "1" } }), first);
+  assert.equal(mergeTicker(first, { topic: "tickers.BTCUSDT", type: "snapshot", data: { fundingRate: "0.3" } }), first);
+  assert.equal(mergeTicker(first, { op: "pong" }), first);
+});
+
 test("a stored book goes on exactly like one that never stopped; old candles and foreign text change nothing", () => {
   const list = bars.filter((b) => b.t >= START), whole = freshBook();
   for (const b of list) feed(whole, b);
@@ -132,9 +190,12 @@ test("a hole in the candles is never joined: setups end, an open trade stays, 24
 
 test("the numbers on the page are the ones this code gets, and they are not hidden", () => {
   const shown = JSON.parse(readFileSync(new URL("../iki-mum/deneme.json", import.meta.url), "utf8"));
-  assert.deepEqual(buildTest(bars), shown);
-  assert.equal(shown.starts.filter((s) => s.open).length, 11);
-  assert.deepEqual([shown.open.side, shown.open.net, shown.alone.day, shown.toss.day], ["LONG", -64.6, 73, 69.5]);
+  const rates = loadRates();
+  assert.ok(rates[0][0] <= bars[0].t + 8 * 3600000 && rates.at(-1)[0] >= bars.at(-1).t - 8 * 3600000, "funding covers the two years");
+  assert.ok(rates.every(([t], k) => k === 0 || t - rates[k - 1][0] <= 8 * 3600000), "without a hole");
+  assert.deepEqual(buildTest(bars, rates), shown);
+  assert.deepEqual([shown.targets, shown.stops, shown.trades.length, shown.starts.filter((s) => s.worth < 1000).length], [209, 36, 245, 20]);
+  assert.deepEqual([shown.alone.day, shown.toss.day, shown.alone.limit, shown.toss.limit], [73, 69.5, 84.5, 82.5]);
 });
 
 test("the card: fresh only for two minutes and only on live data", () => {
@@ -144,7 +205,12 @@ test("the card: fresh only for two minutes and only on live data", () => {
   assert.deepEqual([card().word, card().fresh, card().lead], ["LONG", true, "Yeni sinyal."]);
   assert.deepEqual([card({ now: close + 120000 }).fresh, card({ stale: true }).fresh], [false, false]);
   assert.match(card({ now: close + 120000 }).text, /Giriş anı geçti/);
-  assert.equal(card({ forming: { t: close, o: 1500, h: 1513, l: 1500, c: 1512 } }).lead, "Hedef.");
-  assert.deepEqual(card().rows.at(-1), ["Zarar durdurma", "YOK"]);
+  assert.deepEqual([card({ forming: { t: close, o: 1500, h: 1513, l: 1500, c: 1512 } })].map((c) => [c.word, c.lead, c.fresh]), [["KAPANDI", "Hedefe değdi.", false]]);
+  assert.deepEqual(card().rows.at(-1), ["Değmezse stop", "25 Ara 10:30"]);
+  // The bar after an exit says how the last trade ended.
+  const stopped = freshBook(), last = book.state.bars.at(-1);
+  Object.assign(stopped, { trades: [closed({ side: "LONG", time: 0, entry: 100, target: 200, worst: -0.1 }, { ...last, c: 95 }, null)] });
+  stopped.state.bars.push(last);
+  assert.match(decision({ book: stopped, forming: null, now: close, stale: false, liquidity: null }).text, /^Son işlem 300 mumda stop oldu: −%5,1\d\. /);
   assert.deepEqual([duration(90 * 60000), duration(49 * 3600000), duration(5 * 60000)], ["1 saat 30 dk", "2 gün 1 saat", "5 dk"]);
 });

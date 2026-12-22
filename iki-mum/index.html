@@ -2,12 +2,12 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com https://api.bybit.com wss://stream.bybit.com">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101114">
 <title>2 Mum Kırılım, ETH 15 dk</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M7 2v18M15 2v18' stroke='%23b7a4ff' stroke-width='2'/%3E%3Cpath d='M4 9h6v8H4zM12 4h6v8h-6z' fill='%23b7a4ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 <script type="module" src="js/page.js"></script>
 </head>
 <body>
@@ -18,16 +18,22 @@
 <p class="word mut" id="word">BEKLE</p><p><b id="lead"></b> <span id="why">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</span></p>
 <dl class="kv" id="rows" hidden></dl><p class="mut sm gap" id="clock"></p></section>
 <section class="card"><div class="row"><h2>Grafik</h2><div class="seg" id="kind" role="group" aria-label="Mum türü"></div></div><svg id="cv" role="img" aria-label="ETH 15 dakikalık mumlar"></svg><p class="mut sm gap">Turuncu üçgenler dönüş noktaları. Hesap Heikin Ashi mumlarıyla yapılır, giriş ve hedef gerçek fiyatla izlenir.</p></section>
+<section class="card"><h2>Para hesabı</h2><label class="field" for="amount">Her işleme koyduğun para, dolar</label><input id="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="10"><p class="amb sm" id="amount-help" hidden>1 ile 1.000.000 arası bir sayı yaz.</p>
+<p class="field" id="leverage-name">Kaldıraç</p><div class="seg grid" id="leverage" role="group" aria-labelledby="leverage-name"></div><p class="sm gap" id="size"></p>
+<dl class="kv" id="money"></dl>
+<div class="row gap"><h3>Fonlama</h3><span class="stat"><span class="dot" id="bybit-dot"></span><span id="bybit">Bybit bekleniyor</span></span></div><dl class="kv" id="funding"></dl><p class="mut sm gap">Fonlama, işlem açıkken her ödeme saatinde kesilir ya da eklenir. Tutarlar seçtiğin para ve x içindir.</p>
+<h3 class="gap">Kaç x’te ne olurdu?</h3><p class="mut sm" id="ladder-note"></p><div id="ladder"></div><p class="mut sm gap">Sıfırlanan: fiyat ters gidince o işleme koyduğun paranın tamamı gitti. Yaklaşık hesap, Bybit izole marjin. Geçmişin fonlaması Binance ve OKX’ten, çünkü Bybit geçmişi alınamadı.</p></section>
 <section class="card"><h2>1 Aralık’tan beri</h2><p class="mut sm" id="since"></p><dl class="kv" id="sum" hidden></dl><div id="trades"></div></section>
-<section class="card" id="test" hidden><h2>İki yıllık deneme</h2><p class="mut sm" id="period"></p><div id="numbers"></div>
-<h2 class="gap">Hangi ay başlasaydın?</h2><p class="mut sm">1000 dolarla o ayın ilk günü başlayan hesabın 22 Aralık 2026’daki değeri. Kırmızı olanlarda bir işlem hâlâ zararda ve açık.</p><ul class="starts" id="starts"></ul><p class="sm" id="verdict"></p></section>
+<section class="card" id="test" hidden><h2>İki yıllık deneme</h2><p class="mut sm" id="period"></p><dl class="kv" id="facts"></dl><div id="numbers"></div>
+<h2 class="gap">Hangi ay başlasaydın?</h2><p class="mut sm">1000 dolarla o ayın ilk günü başlayan hesabın 22 Aralık 2026’daki değeri. Kaldıraçsız, komisyon ve fonlama (Binance ve OKX geçmişi) içinde. Kırmızı olanlar zararda bitti.</p><ul class="starts" id="starts"></ul><p class="sm" id="verdict"></p></section>
 <section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
 <details class="gap"><summary>Kural ve riskler</summary><ul class="plain">
 <li>1. mum, son dönüş noktasının gövde seviyesini geçer. Hemen sonraki 2. mum bunu onaylar. Araya mum girerse kurulum biter.</li>
 <li>Likidite süzgeci: son 24 saatte fiyatın %3 yakınında henüz alınmamış tepe ve dipleri sayar. Sinyal, çok olan tarafa doğruysa geçer. Bu yaklaşık bir ölçüdür, gerçek likidasyon verisi değildir.</li>
-<li>Tek çıkış hedeftir. Zarar durdurma ve süre sınırı yoktur. Yanlış bir işlem aylarca açık kalabilir.</li>
-<li>Kaldıraç kullanma. 20x kaldıraçta fiyatın %5 ters gitmesi hesabı sıfırlar.</li>
-<li>Hesap 1000 dolarla, kaldıraçsız, girişte ve çıkışta %0,055 komisyonla yapılır. Kayma ve fonlama ücreti yoktur, gerçek sonuç daha kötü olur.</li>
+<li>Fiyat hedefe bir kez değince işlem kapanır. Değmezse 300. mumun kapanışında, yani 3 gün 3 saat sonra stop olur.</li>
+<li>Stop zamana bağlıdır, fiyata bağlı değildir. 300 mum dolana kadar zarar büyüyebilir.</li>
+<li>Kaldıraç zararı da büyütür. 20x’te fiyatın yaklaşık %4,4 ters gitmesi koyduğun parayı bitirir.</li>
+<li>Girişte ve çıkışta %0,055 komisyon sayılır. Kayma sayılmaz, gerçek sonuç biraz daha kötü olur.</li>
 <li>TradingView’de denersen grafiği normal muma al. Heikin Ashi grafiğinde görünen kâr gerçek fiyat değildir.</li>
 </ul></details></section>
 <footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
