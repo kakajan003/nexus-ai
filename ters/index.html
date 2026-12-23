@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.okx.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>Ters İşlem, ETH</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M4 18L10 5l8 9m0-6v6h-6' fill='none' stroke='%23b7a4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../trend/app.css?v=2">
+<script type="module" src="js/page.js"></script>
+</head>
+<body>
+<nav><div class="w"><h1>Ters İşlem<small>ETH, 2 saatte %7,3 hareketin tersi</small></h1><span class="stat"><span class="dot" id="dot"></span><span id="stat" role="status">Bağlanıyor</span></span></div></nav>
+<main class="w">
+<p class="card risk" id="risk" hidden></p>
+<section class="card"><h2>Şimdi</h2><p class="word mut" id="word">BEKLE</p><p id="why" aria-live="polite">Mumlar yükleniyor. Bir dakika içinde açılmazsa sayfayı yenile.</p><dl class="kv" id="rows" hidden></dl></section>
+<section class="card"><label class="opt"><span>Sesli uyarı<small>Yeni sinyalde dört, işlem bitince iki kısa ses. Sayfa açık olmalı ve her açılışta ekrana bir kez dokunmalısın.</small></span><input type="checkbox" id="sound"></label>
+<label class="opt gap" id="awake-row"><span>Ekranı açık tut<small>Telefon kilitlenirse sayfa durur ve ses gelmez. Şarja takılıyken kullan.</small></span><input type="checkbox" id="awake"></label></section>
+<section class="card"><h2>Son 1 yılın işlemleri</h2><p class="mut sm">Bu kuralın gerçek OKX mumlarıyla bulduğu işlemler. Kaldıraçsız. Komisyon içinde, fonlama hariç. Ortalamalar 100 dolarlık tek işlem içindir. OKX’in fiyatı Binance’ten biraz farklıdır, bu yüzden aşağıdaki denemeyle birebir aynı olmaz. <span id="loading">Geçmiş yükleniyor.</span></p><div id="listed" hidden><dl class="kv" id="sum"></dl><div id="trades"></div></div></section>
+<section class="card" id="test" hidden><h2>Yedi yıllık deneme</h2><p class="mut sm">Her yıla 1000 dolarla başlayan hesap yıl sonunda ne oldu? Her işleme bütün para girer. Kaldıraçsız, komisyon ve fonlama içinde. Binance’in 1 dakikalık mumlarıyla. <span id="until"></span></p><div id="years"></div>
+<h2 class="gap">LONG ve SHORT</h2><p class="mut sm">Yedi yılın tamamı. Kazanç ve zarar 100 dolarlık tek işlem içindir.</p><div id="sides"></div><p class="mut sm gap" id="fall"></p>
+<h2 class="gap">Stop neden %15?</h2><p class="mut sm">Aynı kural, yalnızca stop farklı. 1000 dolar ne oldu? %15 bu tabloya bakılarak seçildi.</p><div id="stops"></div></section>
+<section class="card"><details open><summary>Kural ve riskler</summary><ul class="plain">
+<li>SHORT: 1 dakikalık mum, son 2 saatin en düşük fiyatının en az %7,3 üstünde kapanır.</li>
+<li>LONG: 1 dakikalık mum, son 2 saatin en yüksek fiyatının en az %7,3 altında kapanır.</li>
+<li>Hedef girişten %4,2, stop %15 uzaktadır. Süre sınırı yoktur, işlem ikisinden birini bekler.</li>
+<li>Aynı anda tek işlem olur. İşlem açıkken gelen yeni sinyal sayılmaz.</li>
+<li id="held"></li>
+<li id="late"></li>
+<li id="slip"></li>
+<li id="leverage"></li>
+<li>Yalnızca ETH içindir. Denenen başka coinlerin çoğunda bu kural para kaybettirdi.</li>
+</ul></details></section>
+<footer>Geçmiş sonuç, gelecekte kazanç garantisi değildir. Bu sayfa işlem açmaz ve yatırım tavsiyesi vermez. NEXUS AI’nin kararına karışmaz. Kural <span id="version"></span>.</footer>
+</main>
+</body>
+</html>
