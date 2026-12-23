@@ -61,6 +61,12 @@ ETH için LONG ve SHORT veren bir trade kuralı. NEXUS’un kararına karışmaz
 
 Aynı sayfada **Kısa işlem** bölümü de var. USDT.D 1 saat içinde normalin 4,5 katından çok hareket edince ve ana yön de aynı tarafı gösterince sinyal gelir. Hedef %5, stop %2, en uzun süre 12 saattir. Ayda yaklaşık 5 işlem olur. **2026’da az kazandırdı,** ayrıntısı bölümün içinde yazar.
 
+## Sekizinci sayfa: Ters İşlem
+
+https://kakajan003.github.io/nexus-ai/ters/
+
+ETH için LONG ve SHORT veren bir trade kuralı. NEXUS’un kararına karışmaz. ETH 2 saatte %7,3 yükselince SHORT, %7,3 düşünce LONG der. Hedef %4,2, stop %15 uzaktadır, üç fiyat da ekranda yazar. Sinyal 30 dakika geçerlidir, ses için sayfanın açık olması gerekir. **Sinyal az gelir (son 1 yılda 11 işlem) ve bir stop yaklaşık 4 kazancı siler. 2020 ve 2022 zararlıydı,** ayrıntısı sayfanın kendisinde yazar.
+
 ## Site açılmazsa
 
 1. Sayfayı yenile.
